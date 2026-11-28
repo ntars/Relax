@@ -1,11 +1,39 @@
+# cargo-deny 0.22 策略（手册 13.8：锁文件 + 依赖审计 + 许可证白名单 + 来源约束）
+# 校验（联网）: cargo deny check advisories bans licenses sources
+# 校验（离线快照）: cargo deny --offline check  —— 用 ~/.cargo/advisory-dbs 本地 RUSTSEC 快照
+
 [advisories]
-vulnerability = "deny"
-unmaintained = "warn"
-unsound = "warn"
-yanked = "deny"
+# vulnerability / yanked 在 0.22 默认 deny；unmaintained / unsound 默认 workspace
+# 每条 ignore 必须写 id + reason，杜绝静默放行；reason 记录调查结论与接受风险的依据。
+ignore = [
+    # libsqlite3-sys 0.25.2 经 rusqlite 0.28 bundled 携带 SQLite 3.39。
+    # RUSTSEC-2026-0459 (CVE-2026-119375) 仅在「攻击者能写入同目录 -wal 文件」
+    # 且「bundled 源编译」时触发。Relax 的 SQLite 文件在用户私有目录 ~/relax/，
+    # 由服务端独占创建，家庭内不同信任方不可写；升级需 rusqlite 0.28→0.41
+    # （libsqlite3-sys 0.39, SQLite 3.54）+ Rust 1.89，属单开依赖升级卡，不在本卡范围。
+    { id = "RUSTSEC-2026-0459", reason = "local-only attack vector requires attacker write access to our private ~/relax WAL files; bundled SQLite 3.39 via rusqlite 0.28; upgrade to rusqlite 0.41 tracked as separate dependency card" },
+    # chrono 0.4.45 被 RUSTSEC-2026-0543 标记 unmaintained（维护者停更，非漏洞）。
+    # 全表替换 chrono→jiff/time 涉及六个 crate 的时间序列化契约，需单开迁移卡保证行为等价。
+    { id = "RUSTSEC-2026-0543", reason = "unmaintained (not a vulnerability); chrono is used across 6 crates for serde-compatible timestamps; migration to jiff/time tracked as separate card to preserve wire format" },
+    # rustls-pemfile 2.2.0 被 RUSTSEC-2025-0134 标记 unmaintained（crate 停更，非漏洞）。
+    # 仅在自签 CA 测试夹具中解析 PEM，无用户输入；等价替代 rustls-pki-types::PemObject 已在
+    # C6.1 security.rs 使用，后续测试卡可平滑替换。
+    { id = "RUSTSEC-2025-0134", reason = "unmaintained (not a vulnerability); rustls-pemfile used only in offline self-signed CA test fixtures; migrate to rustls-pki-types::PemObject in a follow-up test card" },
+]
+unmaintained = "workspace"   # all/workspace/transitive/none：只把 workspace 直接依赖的停更项视为错误
+unsound = "workspace"
 
 [licenses]
-allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unicode-3.0", "MPL-2.0", "Zlib", "CC0-1.0"]
+# 手册白名单：MIT / Apache-2.0 / BSD / ISC / Unicode-3.0
+# 下列附加项均是传递依赖实际使用的宽松许可（详见 artefacts/sbom.json）：
+#   MPL-2.0（部分 rustls/webpki 依赖）、Zlib（flate2/miniz_oxide）、
+#   CC0-1.0（unicode-* 数据）、0BSD / Unlicense / BSL-1.0 / CDLA-Permissive-2.0 / MIT-0
+allow = [
+    "MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unicode-3.0",
+    "MPL-2.0", "Zlib", "CC0-1.0", "0BSD", "Unlicense",
+    "BSL-1.0", "CDLA-Permissive-2.0", "MIT-0",
+]
 confidence-threshold = 0.8
 
 [bans]
@@ -16,3 +44,4 @@ wildcards = "deny"
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

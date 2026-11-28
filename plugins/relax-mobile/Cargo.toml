@@ -2,6 +2,7 @@
 name = "tauri-plugin-relax-mobile"
 version = "0.1.0"
 edition = "2021"
+license = "MIT"
 description = "Relax 移动系统能力插件：Rust 桥 + Kotlin 原生实现"
 links = "tauri-plugin-relax-mobile"
 
