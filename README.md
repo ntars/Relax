@@ -6,11 +6,14 @@
 
 **话题标签**（20 个，仅英文）： `android`、`axum`、`calendar`、`family`、`family-chat`、`file-sharing`、`home-cloud`、`home-server`、`household`、`instant-messaging`、`local-first`、`nas-alternative`、`no-cloud`、`photo-album`、`privacy`、`react`、`rust`、`self-hosted`、`sqlite`、`tauri`
 
+![Status](https://img.shields.io/badge/status-早期开发-yellow?style=flat-square)
 ![Rust](https://img.shields.io/badge/rust-2021-b7410e?style=flat-square&logo=rust&logoColor=white)
 ![Tauri](https://img.shields.io/badge/tauri-2-24c8db?style=flat-square&logo=tauri&logoColor=white)
 [![License](https://img.shields.io/badge/license-Apache--2.0%20%2F%20MIT-blue?style=flat-square)](./LICENSE)
 
 面向家庭的聊天、日程、相册与网盘——安装在家中那台常开的电脑上，每位家庭成员均可通过手机接入，消息、照片、日程与文件仅保存在这台电脑中，不经过任何云。
+
+> **当前状态：早期开发。** 服务端路由骨架（鉴权、同步、聊天、公告、新闻、日程、文件、相册、例行事项、审计）已落地，业务闭环未完成；Android 客户端未发布，无 APK，未做真机验收。
 
 [快速开始](#快速开始) · [安装与部署](#安装与部署) · [核心功能](#核心功能) · [证书](#证书) · [隧道](#隧道) · [备份与恢复](#备份与恢复) · [错误码](#错误码) · [FAQ](#faq) · [不做什么](#不做什么) · [许可证](#许可证)
 
