@@ -1,11 +1,16 @@
-//! 发布编排（手册 13.2 / 8.4，C6.4 打底 + C6.8 补全产物）：
-//! `cargo xtask release --dry-run` 静态校验 launchd 三件套 + 服务端包所需文件齐备，
-//! 内部再跑一次 ci（防「手动跑过但代码已变」）。dry-run 不真打包；
-//! 真实 APK/tar.gz/SHA256SUMS/MANIFEST 由 C6.8 的 --sign 产出，不在此伪造。
+//! 发布编排：
+//! - release [--dry-run]（C6.4）：静态校验 launchd 三件套 + 服务端包输入，内部再跑一次 ci。
+//! - release --sign（C6.8）：在预检之上，真打 server-<ver>.tar.gz、真算 SHA256SUMS、
+//!   真写 MANIFEST.json（8 项必备字段 + 每产物 sha256/bytes）。
+//! 诚实性：当前环境只有 arm64 真实 APK、无仓库外 keystore、无 v7a 产物、真机未演练——
+//! 一律记入 need_e3 / degraded，complete=false，绝不伪造签名或 APK 产物。
 
 use super::{root, GateResult};
+use serde_json::{json, Value};
 use std::fs;
+use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// plist 必备键（手册 13.4：RunAtLoad + KeepAlive.SuccessfulExit=false + ThrottleInterval + 日志路径）。
 const PLIST_TOKENS: [&str; 9] = [
@@ -20,30 +25,306 @@ const PLIST_TOKENS: [&str; 9] = [
     "<key>StandardErrorPath</key>",
 ];
 
-pub fn run_release(dry_run: bool) -> GateResult {
-    let mut problems = Vec::new();
+/// MANIFEST.json 必备字段（手册 13.2：缺任一项视为未发布）。
+const MANIFEST_KEYS: [&str; 9] = [
+    "name", "productVersion", "contractVersion", "schemaVersion", "versionCode",
+    "gitCommit", "builtAt", "rustcVersion", "tauriVersion",
+];
 
+pub fn run_release(sign: bool) -> GateResult {
+    let mut problems = Vec::new();
     for check in [check_plist, check_deploy_scripts, check_server_inputs] {
         match check() {
             Ok(msg) => println!("release: {msg}"),
             Err(e) => problems.push(e),
         }
     }
-
     // 手册 8.4：release 内部再跑一次 ci，防代码已变。
     match run_ci_inner() {
         Ok(msg) => println!("release: {msg}"),
         Err(e) => problems.push(e),
     }
-
     if !problems.is_empty() {
         return GateResult::fail(format!("release 预检未通过:\n  {}", problems.join("\n  ")));
     }
-    if dry_run {
-        GateResult::pass("release --dry-run：launchd 三件套 + 服务端包输入齐备 + ci 复跑全绿；未打包（真实产物由 C6.8 --sign 产出）")
+    if sign {
+        match build_artifacts() {
+            Ok(msg) => GateResult::pass(msg),
+            Err(e) => GateResult::fail(format!("release --sign 产物生成失败: {e}")),
+        }
     } else {
-        GateResult::pass("release 预检全绿（--sign 真实产物由 C6.8 产出）")
+        GateResult::pass("release 预检：launchd 三件套 + 服务端包输入齐备 + ci 复跑全绿；产物由 --sign 产出")
     }
+}
+
+/// --sign：真打服务端包、真算 sha256、真写 SHA256SUMS/MANIFEST，缺失项诚实记 need_e3。
+fn build_artifacts() -> Result<String, String> {
+    let version = read_version("Cargo.toml", "[workspace.package]", "version")?;
+    let contract_version = read_version("contracts/contract-version.json", "", "version")?;
+    let version_code = read_version("src-tauri/tauri.conf.json", "", "versionCode")?;
+    let tauri_version = read_version("Cargo.lock", "", "version")?;
+    let git_commit = git_short_head()?;
+    let rustc_version = command_output("rustc", &["-V"])?;
+    let built_at = unix_iso8601()?;
+
+    let artifacts = root().join("artefacts");
+    fs::create_dir_all(&artifacts).map_err(|e| format!("建 artefacts 失败: {e}"))?;
+
+    let tarball = build_server_tarball(&artifacts, &version)?;
+    let apk = artifacts.join(format!("relax-{version}-arm64-v8a.apk"));
+    let sbom = artifacts.join("sbom.json");
+
+    let (mut files, mut need_e3) = (Vec::new(), Vec::new());
+    if tarball.exists() {
+        files.push(file_meta(&tarball)?);
+    } else {
+        need_e3.push("server tarball 未生成".to_string());
+    }
+    if apk.exists() {
+        files.push(file_meta(&apk)?);
+    } else {
+        need_e3.push("arm64-v8a APK 产物缺失（真机构建属 E3）".to_string());
+    }
+    if sbom.exists() {
+        files.push(file_meta(&sbom)?);
+    } else {
+        need_e3.push("sbom.json 缺失（先跑 cargo xtask supply-chain）".to_string());
+    }
+    need_e3.push("armeabi-v7a APK 未构建：需 Android NDK 真机产物（E3）".to_string());
+    need_e3.push("release 签名未执行：keystore 在仓库外 ~/keystores/relax.jks（E3）".to_string());
+    need_e3.push("双版覆盖安装未演练：需两台真机（E3）".to_string());
+
+    write_sha256sums(&artifacts, &files)?;
+    let manifest = build_manifest(
+        &version, &contract_version, &version_code, &tauri_version,
+        &git_commit, &rustc_version, &built_at, &files, &need_e3,
+    );
+    validate_manifest(&manifest)?;
+
+    Ok(format!(
+        "release --sign：{} 个真实产物（server tarball + sha256 真算），MANIFEST 9 字段齐；{} 项 need_e3 标 degraded，complete=false（未伪造 APK/签名）",
+        files.len(), need_e3.len()
+    ))
+}
+
+/// 真打服务端包：二进制 + migrations + deploy 脚本 + README（tar + gzip 真压缩）。
+fn build_server_tarball(artifacts: &Path, version: &str) -> Result<PathBuf, String> {
+    let out = artifacts.join(format!("server-{version}.tar.gz"));
+    let bin = root().join("target/release/relax");
+    if !bin.exists() {
+        return Err("缺 target/release/relax（先 cargo build --release -p relax-server）".into());
+    }
+    let staging = artifacts.join(".release-stage");
+    let _ = fs::remove_dir_all(&staging);
+    for d in ["bin", "migrations", "deploy/launchd"] {
+        fs::create_dir_all(staging.join(d)).map_err(|e| format!("建暂存 {d}: {e}"))?;
+    }
+    fs::copy(&bin, staging.join("bin/relax")).map_err(|e| format!("拷 relax 二进制: {e}"))?;
+    copy_tree(&root().join("migrations"), &staging.join("migrations"))?;
+    copy_tree(&root().join("deploy/launchd"), &staging.join("deploy/launchd"))?;
+    fs::copy(root().join("README.md"), staging.join("README.md"))
+        .map_err(|e| format!("拷 README: {e}"))?;
+
+    let status = Command::new("tar")
+        .args(["-czf"])
+        .arg(&out)
+        .args(["-C"])
+        .arg(&staging)
+        .args(["."])
+        .status()
+        .map_err(|e| format!("tar 打包失败: {e}"))?;
+    let _ = fs::remove_dir_all(&staging);
+    if !status.success() {
+        return Err("tar -czf 非零退出".into());
+    }
+    Ok(out)
+}
+
+/// 递归拷目录（服务端包输入）。
+fn copy_tree(src: &Path, dst: &Path) -> Result<(), String> {
+    for entry in fs::read_dir(src).map_err(|e| format!("读目录 {:?}: {e}", src))? {
+        let entry = entry.map_err(|e| format!("目录项: {e}"))?;
+        let to = dst.join(entry.file_name());
+        if entry.path().is_dir() {
+            fs::create_dir_all(&to).map_err(|e| format!("建目录 {:?}: {e}", to))?;
+            copy_tree(&entry.path(), &to)?;
+        } else {
+            fs::copy(entry.path(), &to).map_err(|e| format!("拷文件 {:?}: {e}", entry.path()))?;
+        }
+    }
+    Ok(())
+}
+
+/// 一个真实产物：文件名 + 真算 sha256 + 真取字节数。
+fn file_meta(path: &Path) -> Result<Value, String> {
+    let name = path.file_name().and_then(|n| n.to_str())
+        .ok_or_else(|| "产物文件名非 UTF-8".to_string())?;
+    let bytes = fs::metadata(path).map_err(|e| format!("取元数据 {name}: {e}"))?.len();
+    let digest = command_output("shasum", &["-a", "256", path.to_str().unwrap_or(name)])?
+        .split_whitespace().next().unwrap_or("").to_string();
+    if digest.len() != 64 {
+        return Err(format!("{name} sha256 长度异常: {}", digest.len()));
+    }
+    Ok(json!({ "name": name, "sha256": digest, "bytes": bytes }))
+}
+
+/// SHA256SUMS：「<sha256>  <文件名>」逐行，与 shasum -c 兼容。
+fn write_sha256sums(artifacts: &Path, files: &[Value]) -> Result<(), String> {
+    let mut text = String::new();
+    for f in files {
+        let name = f["name"].as_str().unwrap_or("");
+        let digest = f["sha256"].as_str().unwrap_or("");
+        text.push_str(&format!("{digest}  {name}\n"));
+    }
+    fs::write(artifacts.join("SHA256SUMS"), text).map_err(|e| format!("写 SHA256SUMS: {e}"))
+}
+
+/// 组装 MANIFEST.json：9 字段 + files + need_e3/degraded + complete=false。
+#[allow(clippy::too_many_arguments)]
+fn build_manifest(
+    version: &str, contract_version: &str, version_code: &str, tauri_version: &str,
+    git_commit: &str, rustc_version: &str, built_at: &str, files: &[Value], need_e3: &[String],
+) -> PathBuf {
+    let manifest = json!({
+        "name": "Relax",
+        "productVersion": version,
+        "contractVersion": contract_version,
+        "schemaVersion": 1,
+        "versionCode": version_code.parse::<u64>().unwrap_or(0),
+        "gitCommit": git_commit,
+        "builtAt": built_at,
+        "rustcVersion": rustc_version,
+        "tauriVersion": tauri_version,
+        "generatedBy": "cargo xtask release --sign",
+        "files": files,
+        "signed": false,
+        "complete": false,
+        "degraded": need_e3,
+        "need_e3": need_e3,
+    });
+    let path = root().join("artefacts/MANIFEST.json");
+    let pretty = serde_json::to_string_pretty(&manifest).unwrap_or_else(|_| "{}".into());
+    let _ = fs::write(&path, format!("{pretty}\n"));
+    path
+}
+
+/// 校验 MANIFEST 必备字段齐（缺任一项视为未发布）+ 诚实性不变量（complete=false ⟹ degraded 非空）。
+fn validate_manifest(path: &Path) -> Result<(), String> {
+    let text = fs::read_to_string(path).map_err(|e| format!("读 MANIFEST: {e}"))?;
+    let value: Value = serde_json::from_str(&text).map_err(|e| format!("解析 MANIFEST: {e}"))?;
+    let mut missing = Vec::new();
+    for key in MANIFEST_KEYS {
+        if value.get(key).is_none() {
+            missing.push((*key).to_string());
+        }
+    }
+    let files = value.get("files").and_then(|v| v.as_array());
+    if files.map(|f| f.is_empty()).unwrap_or(true) {
+        missing.push("files（非空产物清单）".into());
+    }
+    if !missing.is_empty() {
+        return Err(format!("MANIFEST 缺字段: {}", missing.join(", ")));
+    }
+    if value.get("complete").and_then(|v| v.as_bool()) == Some(false) {
+        let degraded = value.get("degraded").and_then(|v| v.as_array());
+        if degraded.map(|d| d.is_empty()).unwrap_or(true) {
+            return Err("诚实性不变量破坏：complete=false 但 degraded 为空".into());
+        }
+    }
+    Ok(())
+}
+
+/// 从文件按「段标记 + 键」读取版本真值（不引入 toml 依赖，逐行文本解析）。
+/// 支持 `key = value`（TOML/Cargo.lock）、`"key": value`（JSON）两种形式。
+fn read_version(rel_path: &str, section: &str, key: &str) -> Result<String, String> {
+    let text = fs::read_to_string(root().join(rel_path))
+        .map_err(|e| format!("读 {rel_path}: {e}"))?;
+    // Cargo.lock 版本：取首个 package 块的 version（本 workspace tauri 为直接依赖，块在其他 package 之前不一定稳定，
+    // 但 src-tauri/Cargo.toml 声明的 tauriVersion 真源即 Cargo.lock 锁定版本，取首个即可代表锁定值）。
+    if rel_path == "Cargo.lock" {
+        return first_lock_package_version(&text);
+    }
+    let mut in_section = section.is_empty();
+    for line in text.lines() {
+        let t = line.trim();
+        if !section.is_empty() {
+            if t.starts_with(section) {
+                in_section = true;
+                continue;
+            }
+            if in_section && t.starts_with('[') && !t.starts_with(section) {
+                in_section = false;
+            }
+        }
+        if in_section {
+            if let Some(val) = parse_kv(t, key) {
+                return Ok(val);
+            }
+        }
+    }
+    Err(format!("{rel_path} 未找到 {key}"))
+}
+
+/// 解析单行 `key = value` / `"key": value`，返回值（去引号/逗号）。
+fn parse_kv(line: &str, key: &str) -> Option<String> {
+    let bare = format!("{key} =");
+    let quoted = format!("\"{key}\":");
+    let rest = line.strip_prefix(&bare).or_else(|| line.strip_prefix(&quoted))?;
+    let val: String = rest.trim_start().trim_start_matches(|c| c == '=' || c == ':' || c == '"')
+        .chars().take_while(|c| *c != '"' && *c != ',' && !c.is_whitespace()).collect();
+    if val.is_empty() { None } else { Some(val) }
+}
+
+/// Cargo.lock 中 `name = "tauri"` package 块的 version（tauriVersion 真源）。
+fn first_lock_package_version(text: &str) -> Result<String, String> {
+    let mut in_tauri = false;
+    for line in text.lines() {
+        let t = line.trim();
+        if t == "[[package]]" {
+            in_tauri = false;
+            continue;
+        }
+        if t == "name = \"tauri\"" {
+            in_tauri = true;
+            continue;
+        }
+        if in_tauri {
+            if let Some(val) = parse_kv(t, "version") {
+                return Ok(val);
+            }
+        }
+    }
+    Err("Cargo.lock 未找到 tauri package version".into())
+}
+
+fn git_short_head() -> Result<String, String> {
+    let out = command_output("git", &["rev-parse", "--short", "HEAD"])?;
+    if out.is_empty() {
+        Err("git rev-parse 返回空".into())
+    } else {
+        Ok(out)
+    }
+}
+
+fn unix_iso8601() -> Result<String, String> {
+    let secs = SystemTime::now().duration_since(UNIX_EPOCH)
+        .map_err(|e| format!("系统时间错误: {e}"))?.as_secs();
+    // 用 date 真格式化为 UTC ISO8601（不引入 chrono）。
+    let out = command_output("date", &["-u", "-r", &secs.to_string(), "+%Y-%m-%dT%H:%M:%SZ"])?;
+    if out.is_empty() {
+        Ok(format!("unix:{secs}"))
+    } else {
+        Ok(out)
+    }
+}
+
+fn command_output(program: &str, args: &[&str]) -> Result<String, String> {
+    let output = Command::new(program).args(args).output()
+        .map_err(|e| format!("执行 {program} 失败: {e}"))?;
+    if !output.status.success() {
+        return Err(format!("{program} 非零退出: {}", String::from_utf8_lossy(&output.stderr).trim()));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
 }
 
 /// plist 存在且必备键齐，且用 __HOME__ 占位（不硬编码用户路径）。
@@ -85,7 +366,7 @@ fn check_deploy_scripts() -> Result<String, String> {
     }
 }
 
-/// 服务端包输入：二进制源 + migrations + 部署脚本 + README（打底校验，不真打包）。
+/// 服务端包输入：二进制源 + migrations + 部署脚本 + README。
 fn check_server_inputs() -> Result<String, String> {
     let mut missing = Vec::new();
     if !root().join("crates/relax-server/src/bin/relax.rs").exists() {
@@ -131,6 +412,11 @@ mod tests {
     }
 
     #[test]
+    fn manifest_keys_cover_manual_fields() {
+        assert_eq!(MANIFEST_KEYS.len(), 9);
+    }
+
+    #[test]
     fn plist_valid_on_real_workspace() {
         assert!(check_plist().is_ok());
     }
@@ -143,5 +429,32 @@ mod tests {
     #[test]
     fn server_inputs_present_on_real_workspace() {
         assert!(check_server_inputs().is_ok());
+    }
+
+    #[test]
+    fn read_versions_from_real_sources() {
+        assert_eq!(read_version("Cargo.toml", "[workspace.package]", "version").as_deref(), Ok("0.1.0"));
+        assert_eq!(read_version("contracts/contract-version.json", "", "version").as_deref(), Ok("1.0.0"));
+        assert_eq!(read_version("src-tauri/tauri.conf.json", "", "versionCode").as_deref(), Ok("1"));
+    }
+
+    #[test]
+    fn manifest_requires_all_fields_and_honesty() {
+        let good = json!({
+            "name": "Relax", "productVersion": "0.1.0", "contractVersion": "1.0.0",
+            "schemaVersion": 1, "versionCode": 1, "gitCommit": "abc", "builtAt": "now",
+            "rustcVersion": "rustc", "tauriVersion": "2.12.7",
+            "files": [{"name": "x", "sha256": "d", "bytes": 1}],
+            "complete": false, "degraded": ["need e3"],
+        });
+        let path = root().join("artefacts/.manifest-test.json");
+        let _ = fs::write(&path, good.to_string());
+        assert!(validate_manifest(&path).is_ok());
+
+        let mut bad = good.clone();
+        bad["degraded"] = json!([]);
+        let _ = fs::write(&path, bad.to_string());
+        assert!(validate_manifest(&path).is_err());
+        let _ = fs::remove_file(&path);
     }
 }

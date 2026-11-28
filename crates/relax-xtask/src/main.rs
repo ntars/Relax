@@ -39,8 +39,8 @@ fn dispatch(args: &[String]) -> Exit {
             gates::run_perf(only).outcome_code()
         }
         "release" => {
-            let dry_run = args.iter().any(|a| a == "--dry-run");
-            gates::run_release(dry_run).outcome_code()
+            let sign = args.iter().any(|a| a == "--sign");
+            gates::run_release(sign).outcome_code()
         }
         "acceptance" => {
             let honesty = args.iter().any(|a| a == "--honesty");
@@ -55,7 +55,7 @@ fn dispatch(args: &[String]) -> Exit {
             Exit::Ok
         }
         other => {
-            eprintln!("未知子命令: {}（可用 validate/gen-ts/check-gen/check-docs/check-version/apk-upgrade-check/check-ui/check-size/check-no-skips/security/supply-chain/perf[--only sync]/release[--dry-run]/acceptance[--honesty]/ci）", other);
+            eprintln!("未知子命令: {}（可用 validate/gen-ts/check-gen/check-docs/check-version/apk-upgrade-check/check-ui/check-size/check-no-skips/security/supply-chain/perf[--only sync]/release[--sign]/acceptance[--honesty]/ci）", other);
             Exit::BadInput
         }
     }
@@ -75,7 +75,7 @@ fn print_usage() {
     println!("  security          6.6 安全矩阵 11 条真打 + 真跑测试");
     println!("  supply-chain      13.8 供应链：deny check + tree --locked + SBOM");
     println!("  perf [--only sync]  19.1 性能预算断言 + 写 artefacts/perf.json");
-    println!("  release [--dry-run]  发布预检（launchd 三件套 + ci 复跑）");
+    println!("  release [--sign]     发布预检 + 真打产物（--sign 出 tar.gz/SHA256SUMS/MANIFEST）");
     println!("  acceptance [--honesty]  跨端语义一致 + 降级留痕（--honesty 查诚实性铺满）");
     println!("  ci [--strict]     渐进式门禁编排");
     println!("退出码（contracts/exit-codes.json）:");
