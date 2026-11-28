@@ -1,0 +1,41 @@
+{
+  "builtAt": "2026-11-28T16:37:46Z",
+  "complete": false,
+  "contractVersion": "1.0.0",
+  "degraded": [
+    "armeabi-v7a APK 未构建：需 Android NDK 真机产物（E3）",
+    "release 签名未执行：keystore 在仓库外 ~/keystores/relax.jks（E3）",
+    "双版覆盖安装未演练：需两台真机（E3）"
+  ],
+  "files": [
+    {
+      "bytes": 1459989,
+      "name": "server-0.1.0.tar.gz",
+      "sha256": "327b4798a260e55e7755a112978e8a403a36845ad5c2f05282b519347afb4092"
+    },
+    {
+      "bytes": 181179233,
+      "name": "relax-0.1.0-arm64-v8a.apk",
+      "sha256": "ad3164608d8c09641a43e10f92a01eac4034ead37680248d84fed51b67aae045"
+    },
+    {
+      "bytes": 2852607,
+      "name": "sbom.json",
+      "sha256": "baafd5f796164b0eedd3ed7113482aaf6ea4ba2f56af8c4928fef38a6ce619c2"
+    }
+  ],
+  "generatedBy": "cargo xtask release --sign",
+  "gitCommit": "57b1a90",
+  "name": "Relax",
+  "need_e3": [
+    "armeabi-v7a APK 未构建：需 Android NDK 真机产物（E3）",
+    "release 签名未执行：keystore 在仓库外 ~/keystores/relax.jks（E3）",
+    "双版覆盖安装未演练：需两台真机（E3）"
+  ],
+  "productVersion": "0.1.0",
+  "rustcVersion": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+  "schemaVersion": 1,
+  "signed": false,
+  "tauriVersion": "2.12.7",
+  "versionCode": 1
+}
