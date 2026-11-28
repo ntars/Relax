@@ -6,7 +6,7 @@
 
 **Topics**: `android` `axum` `calendar` `family` `family-chat` `file-sharing` `home-cloud` `home-server` `household` `instant-messaging` `local-first` `nas-alternative` `no-cloud` `photo-album` `privacy` `react` `rust` `self-hosted` `sqlite` `tauri`
 
-![Status](https://img.shields.io/badge/status-scaffold-yellow?style=flat-square)
+![Status](https://img.shields.io/badge/status-early%20development-yellow?style=flat-square)
 ![Rust](https://img.shields.io/badge/rust-2021-b7410e?style=flat-square&logo=rust&logoColor=white)
 ![Tauri](https://img.shields.io/badge/tauri-2-24c8db?style=flat-square&logo=tauri&logoColor=white)
 [![License](https://img.shields.io/badge/license-Apache--2.0%20%2F%20MIT-blue?style=flat-square)](./LICENSE)
@@ -264,9 +264,9 @@ Not supported: iOS, public multi-tenant hosting, horizontally scaled clusters.
 
 | Issue | Scope | Workaround | Tracker |
 | --- | --- | --- | --- |
-| Workspace scaffold only | All business features | Wait for the roadmap | [Relax-开发手册.md](Relax-开发手册.md) |
+| Business loop incomplete | All modules | Use the routes that exist; the rest is tracked in the roadmap | [开发手册.md](开发手册.md) |
 
-**Current limitations**: server and client logic not implemented; contracts still evolving; no APK.
+**Current limitations**: the server route skeletons for authentication, sync, chat, announcements, news, schedules, files, photos, routines and audit are in place, but the business loop is unfinished; the Android client is unreleased, there is no APK, and no real-device acceptance has been done.
 
 **Unimplemented**
 
