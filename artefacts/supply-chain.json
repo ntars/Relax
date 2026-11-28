@@ -1,0 +1,23 @@
+{
+  "advisory_snapshot": "RustSec advisory-db via codeload; offline fallback uses ~/.cargo/advisory-dbs",
+  "complete": true,
+  "deny_mode": "offline-snapshot",
+  "env": {
+    "captured_at_unix": 1795883270,
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)"
+  },
+  "ignored_advisories": [
+    "RUSTSEC-2026-0459",
+    "RUSTSEC-2026-0543",
+    "RUSTSEC-2025-0134"
+  ],
+  "notes": [
+    "deny.toml 四段齐 + 6 项许可证基线 + ignore 全带 reason",
+    "Cargo.lock 存在（140679 bytes）",
+    "cargo deny --offline check 用本地 RUSTSEC 快照四项全绿（advisories/bans/licenses/sources）",
+    "cargo tree --locked EXIT0（依赖图与锁文件一致）",
+    "SBOM 生成 artefacts/sbom.json（547 包，cargo metadata --locked）"
+  ],
+  "policy": "deny.toml (advisories/bans/licenses/sources)",
+  "problems": []
+}
