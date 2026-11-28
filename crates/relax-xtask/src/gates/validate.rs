@@ -31,6 +31,7 @@ pub fn validate_all() -> GateResult {
     }
 
     check_error_codes(&mut errors);
+    check_deprecated(&mut errors);
     check_exit_codes(&mut errors);
     check_capabilities(&mut errors);
     check_contract_version(&mut errors);
@@ -75,6 +76,54 @@ fn check_error_codes(errors: &mut Vec<String>) {
     }
     if !codes.contains(&1300) {
         errors.push("错误码缺 1300 USER_CANCELLED".into());
+    }
+}
+
+/// 弃用机制（手册 14.5 / C7.5）：旧码标 deprecated:true + replacedBy，保留 ≥1 MINOR。
+/// 顶层 `deprecated` 映射不进 errors 数组（保持错误码总数=39），只校验映射合法性。
+fn check_deprecated(errors: &mut Vec<String>) {
+    let Some(v) = load("error-codes.json") else { return };
+    check_deprecated_value(&v, errors);
+}
+
+/// 纯函数版：便于用临时 JSON 注入验证守卫（不污染真契约）。
+fn check_deprecated_value(v: &Value, errors: &mut Vec<String>) {
+    let valid_codes: HashSet<u64> = v.get("errors")
+        .and_then(|e| e.as_array())
+        .map(|a| a.iter().filter_map(|i| i.get("code").and_then(|c| c.as_u64())).collect())
+        .unwrap_or_default();
+    let Some(list) = v.get("deprecated").and_then(|d| d.as_array()) else {
+        errors.push("error-codes.json 缺 deprecated 映射（弃用机制未落地）".into());
+        return;
+    };
+    if list.is_empty() {
+        errors.push("deprecated 映射为空，缺弃用样例".into());
+    }
+    for entry in list {
+        let code = entry.get("code").and_then(|c| c.as_u64()).unwrap_or(0);
+        if entry.get("deprecated").and_then(|d| d.as_bool()) != Some(true) {
+            errors.push(format!("弃用码 {} 缺 deprecated:true", code));
+        }
+        let Some(replaced_by) = entry.get("replacedBy").and_then(|r| r.as_u64()) else {
+            errors.push(format!("弃用码 {} 缺 replacedBy", code));
+            continue;
+        };
+        if !valid_codes.contains(&code) {
+            errors.push(format!("弃用码 {} 不在 errors 表中", code));
+        }
+        if !valid_codes.contains(&replaced_by) {
+            errors.push(format!("弃用码 {} 的 replacedBy {} 不存在", code, replaced_by));
+        }
+        if code == replaced_by {
+            errors.push(format!("弃用码 {} 的 replacedBy 不能指向自身", code));
+        }
+        if entry.get("sinceContractVersion").and_then(|s| s.as_str()).unwrap_or("").is_empty() {
+            errors.push(format!("弃用码 {} 缺 sinceContractVersion", code));
+        }
+    }
+    // 6004 是「功能弃用先明确告知」的返回路径，必须存在且可投递（手册 14.5）。
+    if !valid_codes.contains(&6004) {
+        errors.push("弃用返回路径缺 6004 FEATURE_NOT_ENABLED".into());
     }
 }
 
@@ -134,5 +183,35 @@ mod tests {
     fn all_contracts_are_self_consistent() {
         let result = validate_all();
         assert_eq!(result.outcome, super::super::Outcome::Pass, "{}", result.detail);
+    }
+
+    /// 弃用样例测试（C7.5）：真实契约的 deprecated 映射合法，且 4004→6004  blaming 明确。
+    #[test]
+    fn deprecation_sample_is_valid() {
+        let v = load("error-codes.json").expect("error-codes.json 可读");
+        let dep = v.get("deprecated").and_then(|d| d.as_array()).expect("deprecated 数组存在");
+        assert!(!dep.is_empty(), "至少一个弃用样例");
+        let sample = &dep[0];
+        assert_eq!(sample.get("code").and_then(|c| c.as_u64()), Some(4004));
+        assert_eq!(sample.get("deprecated").and_then(|d| d.as_bool()), Some(true));
+        assert_eq!(sample.get("replacedBy").and_then(|r| r.as_u64()), Some(6004));
+        assert!(!sample.get("sinceContractVersion").and_then(|s| s.as_str()).unwrap_or("").is_empty());
+        // 6004 弃用告知路径必须在 errors 表中可投递。
+        let codes: Vec<u64> = v.get("errors").and_then(|e| e.as_array()).unwrap()
+            .iter().filter_map(|i| i.get("code").and_then(|c| c.as_u64())).collect();
+        assert!(codes.contains(&6004), "弃用返回路径 6004 存在");
+    }
+
+    /// 非法弃用映射必须被 check_deprecated 拒绝（用临时 JSON 注入验证守卫，不污染真契约）。
+    #[test]
+    fn malformed_deprecation_is_rejected() {
+        let bad: Value = serde_json::json!({
+            "errors": [{"code": 6004}, {"code": 7001}],
+            "deprecated": [{"code": 7001, "deprecated": true, "replacedBy": 7001, "sinceContractVersion": "1.0.0"}]
+        });
+        let mut errors = Vec::new();
+        check_deprecated_value(&bad, &mut errors);
+        assert!(!errors.is_empty(), "非法弃用映射被 check_deprecated_value 拒绝");
+        assert!(errors.iter().any(|e| e.contains("replacedBy")), "错误信息含 replacedBy 诊断");
     }
 }

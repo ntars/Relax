@@ -40,6 +40,9 @@
     { "code": 6005, "name": "WEBVIEW_TOO_OLD", "http": 501, "message": "系统 WebView 内核过旧", "action": "更新 Android System WebView", "retryable": false },
     { "code": 1300, "name": "USER_CANCELLED", "http": 499, "message": "用户取消", "action": "—", "retryable": false }
   ],
+  "deprecated": [
+    { "code": 4004, "deprecated": true, "replacedBy": 6004, "sinceContractVersion": "1.0.0", "note": "新闻源为可选功能，延后；统一返回 6004 FEATURE_NOT_ENABLED 明确告知，不静默消失。旧码保留至少一个 MINOR，之后仅保留映射。" }
+  ],
   "version": "1.0.0",
   "generated_at": "2026-11-28T00:00:00Z"
 }
