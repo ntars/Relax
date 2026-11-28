@@ -19,6 +19,7 @@ default-members = [
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
+license = "MIT"
 
 [workspace.dependencies]
 tokio = { version = "1.40", features = ["full"] }
@@ -43,8 +44,10 @@ sha1 = "0.10"
 chacha20poly1305 = "0.10"
 hkdf = "0.12"
 rand = "0.8"
-relax-contracts = { path = "crates/relax-contracts" }
-relax-core = { path = "crates/relax-core" }
+relax-contracts = { path = "crates/relax-contracts", version = "0.1.0" }
+relax-core = { path = "crates/relax-core", version = "0.1.0" }
+relax-client = { path = "crates/relax-client", version = "0.1.0" }
+tauri-plugin-relax-mobile = { path = "plugins/relax-mobile", version = "0.1.0" }
 
 [workspace.metadata.xtask]
 version = "0.1.0"

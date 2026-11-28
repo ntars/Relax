@@ -22,8 +22,8 @@ tracing-subscriber = { workspace = true, features = ["env-filter"] }
 reqwest.workspace = true
 uuid.workspace = true
 chrono.workspace = true
-relax-client = { path = "../crates/relax-client" }
-tauri-plugin-relax-mobile = { path = "../plugins/relax-mobile" }
+relax-client.workspace = true
+tauri-plugin-relax-mobile.workspace = true
 
 [build-dependencies]
 tauri-build = { version = "2.1", features = [] }
