@@ -2,16 +2,14 @@
 //! 连续失败 5 次自动禁用并通知 OWNER（手册 5.6）。
 //! 抓取任务本体在 jobs/news_fetch.rs（异步 DNS + HTTP，每次跟随重检 IP）。
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{params, Connection, OptionalExtension};
 use uuid::Uuid;
 
 use super::{
-    CreateFeedRequest, Feed, NewsError, NewsItem, NewsState, UpdateFeedRequest, can_manage_feeds,
-    validate_feed_url,
+    can_manage_feeds, validate_feed_url, CreateFeedRequest, Feed, NewsError, NewsItem, NewsState,
+    UpdateFeedRequest,
 };
-use crate::modules::notifications::{
-    CreateNotification, create as create_notification,
-};
+use crate::modules::notifications::{create as create_notification, CreateNotification};
 
 const SELECT_COLS: &str =
     "id, url, title, enabled, fetch_interval_min, last_fetched_at, last_error, \
@@ -99,7 +97,14 @@ pub fn update_feed(
             "UPDATE feeds SET title = ?2, enabled = ?3, fetch_interval_min = ?4, \
              version = version + 1, updated_at = ?5 \
              WHERE id = ?1 AND version = ?6 AND deleted_at IS NULL",
-            params![req.id, req.title, enabled_i, req.fetch_interval_min, now, req.version],
+            params![
+                req.id,
+                req.title,
+                enabled_i,
+                req.fetch_interval_min,
+                now,
+                req.version
+            ],
         )
         .map_err(|_| NewsError::DbError)?;
     if affected == 0 {
@@ -130,12 +135,14 @@ pub fn delete_feed(conn: &mut Connection, id: &str, now: &str) -> Result<(), New
 
 /// 源列表（含禁用源，供 ADMIN 排查）。
 pub fn list_feeds(conn: &Connection) -> Result<Vec<Feed>, NewsError> {
-    let sql = format!("SELECT {SELECT_COLS} FROM feeds WHERE deleted_at IS NULL ORDER BY created_at ASC");
+    let sql =
+        format!("SELECT {SELECT_COLS} FROM feeds WHERE deleted_at IS NULL ORDER BY created_at ASC");
     let mut stmt = conn.prepare(&sql).map_err(|_| NewsError::DbError)?;
     let rows = stmt
         .query_map([], row_to_feed)
         .map_err(|_| NewsError::DbError)?;
-    rows.collect::<Result<Vec<_>, _>>().map_err(|_| NewsError::DbError)
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|_| NewsError::DbError)
 }
 
 /// 抓取成功：写 last_fetched_at，清 last_error，failure_count 归零；upsert 条目。
@@ -186,7 +193,13 @@ pub fn record_failure(
     conn.execute(
         "UPDATE feeds SET last_error = ?2, failure_count = ?3, enabled = ?4, \
          version = version + 1, updated_at = ?5 WHERE id = ?1",
-        params![feed_id, error, new_count, if disable { 0 } else { feed.enabled as i64 }, now],
+        params![
+            feed_id,
+            error,
+            new_count,
+            if disable { 0 } else { feed.enabled as i64 },
+            now
+        ],
     )
     .map_err(|_| NewsError::DbError)?;
     if disable {
@@ -198,7 +211,8 @@ pub fn record_failure(
             let rows = stmt
                 .query_map([], |r| r.get::<_, String>(0))
                 .map_err(|_| NewsError::DbError)?;
-            rows.collect::<Result<Vec<_>, _>>().map_err(|_| NewsError::DbError)?
+            rows.collect::<Result<Vec<_>, _>>()
+                .map_err(|_| NewsError::DbError)?
         };
         for owner in owners {
             let n = CreateNotification {
@@ -254,7 +268,8 @@ pub fn list_items(
             })
         })
         .map_err(|_| NewsError::DbError)?;
-    rows.collect::<Result<Vec<_>, _>>().map_err(|_| NewsError::DbError)
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|_| NewsError::DbError)
 }
 
 /// 阅读状态（客户端胜：state 由客户端写，LWW by updated_at）。

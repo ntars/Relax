@@ -10,7 +10,9 @@ use crate::modules::audit::count as audit_count;
 
 /// 读取 schema 版本（= schema_migrations 应用条数，migrate::schema_version）。
 fn schema_version(conn: &Connection) -> i64 {
-    crate::migrate::schema_version(conn).map(|v| v as i64).unwrap_or(0)
+    crate::migrate::schema_version(conn)
+        .map(|v| v as i64)
+        .unwrap_or(0)
 }
 
 /// GET /storage/quota：统计未删除文件的 size 总和，按 source 分组。
@@ -36,7 +38,7 @@ pub fn quota(conn: &Connection) -> Result<QuotaReport, AdminError> {
 
 /// 上传前配额预检：单文件 ≤ 2 GiB；已用 + 新增 ≤ 200 GiB；保留 100 GiB 余量。
 pub fn check_upload_quota(conn: &Connection, new_bytes: i64) -> Result<(), AdminError> {
-    if new_bytes < 0 || new_bytes > MAX_FILE_BYTES {
+    if !(0..=MAX_FILE_BYTES).contains(&new_bytes) {
         return Err(AdminError::QuotaExceeded);
     }
     let used = quota(conn)?.used_bytes;
@@ -53,10 +55,18 @@ pub fn status(conn: &Connection, role: &str, version: &str) -> Result<StatusRepo
         return Err(AdminError::Forbidden);
     }
     let members: i64 = conn
-        .query_row("SELECT count(*) FROM members WHERE deleted_at IS NULL", [], |r| r.get(0))
+        .query_row(
+            "SELECT count(*) FROM members WHERE deleted_at IS NULL",
+            [],
+            |r| r.get(0),
+        )
         .map_err(|_| AdminError::DbError)?;
     let files: i64 = conn
-        .query_row("SELECT count(*) FROM files WHERE deleted_at IS NULL", [], |r| r.get(0))
+        .query_row(
+            "SELECT count(*) FROM files WHERE deleted_at IS NULL",
+            [],
+            |r| r.get(0),
+        )
         .map_err(|_| AdminError::DbError)?;
     let q = quota(conn)?;
     Ok(StatusReport {

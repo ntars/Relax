@@ -19,7 +19,10 @@ pub struct AppError {
 
 impl AppError {
     pub fn new(code: u16, trace_id: &str) -> Self {
-        Self { code, trace_id: trace_id.to_string() }
+        Self {
+            code,
+            trace_id: trace_id.to_string(),
+        }
     }
 }
 

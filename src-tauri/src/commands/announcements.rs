@@ -48,16 +48,27 @@ fn envelope_err(body: &Value) -> String {
 #[command]
 pub async fn announcement_list() -> Result<Value, String> {
     let url = format!("{}/announcements", base_url());
-    let resp = reqwest::get(&url).await.map_err(|_| "3001:服务端不可达".to_string())?;
-    let body: Value = resp.json().await.map_err(|_| "3003:响应解析失败".to_string())?;
+    let resp = reqwest::get(&url)
+        .await
+        .map_err(|_| "3001:服务端不可达".to_string())?;
+    let body: Value = resp
+        .json()
+        .await
+        .map_err(|_| "3003:响应解析失败".to_string())?;
     if !body.get("ok").and_then(Value::as_bool).unwrap_or(false) {
         return Err(envelope_err(&body));
     }
-    let raw = body.get("data").and_then(|d| d.get("items")).cloned().unwrap_or_else(|| json!([]));
-    let mut items: Vec<AnnouncementView> = serde_json::from_value(raw)
-        .map_err(|_| "3003:公告结构不符".to_string())?;
+    let raw = body
+        .get("data")
+        .and_then(|d| d.get("items"))
+        .cloned()
+        .unwrap_or_else(|| json!([]));
+    let mut items: Vec<AnnouncementView> =
+        serde_json::from_value(raw).map_err(|_| "3003:公告结构不符".to_string())?;
     {
-        let read = read_ids().lock().map_err(|_| "5001:本地态错误".to_string())?;
+        let read = read_ids()
+            .lock()
+            .map_err(|_| "5001:本地态错误".to_string())?;
         for it in &mut items {
             if read.contains(&it.id) {
                 it.read = true;
@@ -72,7 +83,9 @@ pub async fn announcement_list() -> Result<Value, String> {
 #[command]
 pub async fn announcement_mark_read(id: String) -> Result<Value, String> {
     {
-        let mut read = read_ids().lock().map_err(|_| "5001:本地态错误".to_string())?;
+        let mut read = read_ids()
+            .lock()
+            .map_err(|_| "5001:本地态错误".to_string())?;
         if !read.contains(&id) {
             read.push(id.clone());
         }
@@ -82,7 +95,11 @@ pub async fn announcement_mark_read(id: String) -> Result<Value, String> {
 
 /// 发布公告（OWNER/ADMIN）：POST /announcements，带 version=1 与附件 id 列表。
 #[command]
-pub async fn announcement_publish(title: String, body: String, mentions: Vec<String>) -> Result<Value, String> {
+pub async fn announcement_publish(
+    title: String,
+    body: String,
+    mentions: Vec<String>,
+) -> Result<Value, String> {
     let url = format!("{}/announcements", base_url());
     let payload = json!({
         "authorId": "owner",
@@ -98,7 +115,10 @@ pub async fn announcement_publish(title: String, body: String, mentions: Vec<Str
         .send()
         .await
         .map_err(|_| "3001:服务端不可达".to_string())?;
-    let value: Value = resp.json().await.map_err(|_| "3003:响应解析失败".to_string())?;
+    let value: Value = resp
+        .json()
+        .await
+        .map_err(|_| "3003:响应解析失败".to_string())?;
     if !value.get("ok").and_then(Value::as_bool).unwrap_or(false) {
         return Err(envelope_err(&value));
     }
@@ -110,7 +130,9 @@ pub async fn announcement_publish(title: String, body: String, mentions: Vec<Str
 #[command]
 pub async fn announcement_download_attachment(attachment_id: String) -> Result<Value, String> {
     let url = format!("{}/files/{}/download", base_url(), attachment_id);
-    let resp = reqwest::get(&url).await.map_err(|_| "3001:服务端不可达".to_string())?;
+    let resp = reqwest::get(&url)
+        .await
+        .map_err(|_| "3001:服务端不可达".to_string())?;
     if !resp.status().is_success() {
         return Err(format!("{}:附件下载失败", resp.status().as_u16()));
     }

@@ -5,9 +5,9 @@
 use std::fs;
 use std::path::Path;
 
-use rusqlite::{Connection, params};
+use rusqlite::{params, Connection};
 
-use crate::modules::files::{FileRecord, ThumbSize, is_image_mime, thumbnail_path};
+use crate::modules::files::{is_image_mime, thumbnail_path, FileRecord, ThumbSize};
 
 /// 缩略图结果。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -82,11 +82,23 @@ pub fn run_thumbnail_job(
         let mut stmt = conn.prepare(sql)?;
         let rows = stmt.query_map([], |r| {
             Ok(FileRecord {
-                id: r.get(0)?, folder_id: r.get(1)?, name: r.get(2)?, rel_path: r.get(3)?,
-                mime: r.get(4)?, size: r.get(5)?, sha256: r.get(6)?, storage_path: r.get(7)?,
-                thumbnail_path: r.get(8)?, source: r.get(9)?, captured_at: r.get(10)?,
-                device_id: r.get(11)?, uploaded_by: r.get(12)?, version: r.get(13)?,
-                created_at: r.get(14)?, updated_at: r.get(15)?, deleted_at: r.get(16)?,
+                id: r.get(0)?,
+                folder_id: r.get(1)?,
+                name: r.get(2)?,
+                rel_path: r.get(3)?,
+                mime: r.get(4)?,
+                size: r.get(5)?,
+                sha256: r.get(6)?,
+                storage_path: r.get(7)?,
+                thumbnail_path: r.get(8)?,
+                source: r.get(9)?,
+                captured_at: r.get(10)?,
+                device_id: r.get(11)?,
+                uploaded_by: r.get(12)?,
+                version: r.get(13)?,
+                created_at: r.get(14)?,
+                updated_at: r.get(15)?,
+                deleted_at: r.get(16)?,
                 recycled_at: r.get(17)?,
             })
         })?;
@@ -110,7 +122,10 @@ mod tests {
     #[test]
     fn decodable_head() {
         assert!(looks_decodable(&[0xFF, 0xD8, 0xFF, 0xE0], "image/jpeg"));
-        assert!(looks_decodable(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A], "image/png"));
+        assert!(looks_decodable(
+            &[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A],
+            "image/png"
+        ));
         assert!(!looks_decodable(b"not an image", "image/png"));
         assert!(!looks_decodable(&[0xFF, 0xD8, 0xFF], "application/pdf"));
     }

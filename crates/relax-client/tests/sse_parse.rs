@@ -7,16 +7,23 @@ use relax_client::stream::{
 
 #[test]
 fn event_kind_matches_schema_enum() {
-    assert_eq!(EventKind::parse("notification"), Some(EventKind::Notification));
+    assert_eq!(
+        EventKind::parse("notification"),
+        Some(EventKind::Notification)
+    );
     assert_eq!(EventKind::parse("sync_hint"), Some(EventKind::SyncHint));
-    assert_eq!(EventKind::parse("server_shutdown"), Some(EventKind::ServerShutdown));
+    assert_eq!(
+        EventKind::parse("server_shutdown"),
+        Some(EventKind::ServerShutdown)
+    );
     assert_eq!(EventKind::parse("unknown"), None);
     assert_eq!(EventKind::Notification.as_str(), "notification");
 }
 
 #[test]
 fn parse_notification_frame() {
-    let raw = "event: notification\ndata: {\"id\":\"n1\",\"type\":\"reminder\",\"title\":\"吃药\"}\n\n";
+    let raw =
+        "event: notification\ndata: {\"id\":\"n1\",\"type\":\"reminder\",\"title\":\"吃药\"}\n\n";
     let events = FrameParser::new().push(raw).expect("合法通知帧");
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].kind, EventKind::Notification);
@@ -57,7 +64,10 @@ fn parser_handles_split_chunks() {
 #[test]
 fn malformed_frame_is_error() {
     let raw = "event: notification\ndata: not-json\n\n";
-    assert!(FrameParser::new().push(raw).is_err(), "data 非 JSON 必须报错");
+    assert!(
+        FrameParser::new().push(raw).is_err(),
+        "data 非 JSON 必须报错"
+    );
 }
 
 #[test]

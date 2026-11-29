@@ -1,13 +1,13 @@
 //! C1.6 验收：SSE 通道 + 通知去重 + ack（手册 3.8 / 5.11 / 验收标准 9）。
 
-use rusqlite::Connection;
 use relax_server::migrate::migrate;
 use relax_server::modules::notifications::{
-    CreateNotification, NotifyError, ack, code, create, list_unacked, mark_delivered,
+    ack, code, create, list_unacked, mark_delivered, CreateNotification, NotifyError,
 };
 use relax_server::realtime::{
-    CACHE_CONTROL, CONTENT_TYPE, Connections, Frame, FrameKind, heartbeat,
+    heartbeat, Connections, Frame, FrameKind, CACHE_CONTROL, CONTENT_TYPE,
 };
+use rusqlite::Connection;
 use tokio::runtime::Runtime;
 
 fn setup_db() -> Connection {
@@ -37,12 +37,24 @@ fn req(key: &str) -> CreateNotification {
 #[test]
 fn same_occurrence_key_three_triggers_one_notification() {
     let mut conn = setup_db();
-    let a = create(&mut conn, &req("sched-1|2026-01-02T08:00|m1"), "2026-01-02T00:00:00Z")
-        .expect("create 1");
-    let b = create(&mut conn, &req("sched-1|2026-01-02T08:00|m1"), "2026-01-02T00:00:01Z")
-        .expect("create 2");
-    let c = create(&mut conn, &req("sched-1|2026-01-02T08:00|m1"), "2026-01-02T00:00:02Z")
-        .expect("create 3");
+    let a = create(
+        &mut conn,
+        &req("sched-1|2026-01-02T08:00|m1"),
+        "2026-01-02T00:00:00Z",
+    )
+    .expect("create 1");
+    let b = create(
+        &mut conn,
+        &req("sched-1|2026-01-02T08:00|m1"),
+        "2026-01-02T00:00:01Z",
+    )
+    .expect("create 2");
+    let c = create(
+        &mut conn,
+        &req("sched-1|2026-01-02T08:00|m1"),
+        "2026-01-02T00:00:02Z",
+    )
+    .expect("create 3");
     assert_eq!(a.id, b.id);
     assert_eq!(b.id, c.id);
     let count: i64 = conn
@@ -60,9 +72,17 @@ fn ack_is_idempotent_and_removes_from_unacked() {
     ack(&mut conn, &n.id, "2026-01-02T01:00:01Z").expect("ack 2 幂等");
     assert!(list_unacked(&conn, "m1").expect("unacked").is_empty());
     let read_at: Option<String> = conn
-        .query_row("SELECT read_at FROM notifications WHERE id = ?1", [&n.id], |r| r.get(0))
+        .query_row(
+            "SELECT read_at FROM notifications WHERE id = ?1",
+            [&n.id],
+            |r| r.get(0),
+        )
         .expect("query");
-    assert_eq!(read_at.as_deref(), Some("2026-01-02T01:00:00Z"), "重复 ack 不改首次时间");
+    assert_eq!(
+        read_at.as_deref(),
+        Some("2026-01-02T01:00:00Z"),
+        "重复 ack 不改首次时间"
+    );
 }
 
 #[test]
@@ -84,7 +104,16 @@ fn notification_frame_matches_stream_contract() {
     assert!(encoded.ends_with("\n\n"));
     let schema = include_str!("../../../contracts/stream.schema.json");
     let data = serde_json::to_string(&frame.data).expect("serialize");
-    for key in ["id", "type", "title", "body", "entity", "entityId", "occurrenceKey", "createdAt"] {
+    for key in [
+        "id",
+        "type",
+        "title",
+        "body",
+        "entity",
+        "entityId",
+        "occurrenceKey",
+        "createdAt",
+    ] {
         assert!(data.contains(&format!("\"{}\"", key)), "帧缺字段 {}", key);
     }
     assert!(schema.contains("\"notification\""));
@@ -94,10 +123,15 @@ fn notification_frame_matches_stream_contract() {
 fn sync_hint_and_shutdown_frames() {
     let hint = Frame::sync_hint("cursor-1");
     assert_eq!(hint.kind, FrameKind::SyncHint);
-    assert_eq!(hint.encode(), "event: sync_hint\ndata: {\"cursor\":\"cursor-1\"}\n\n");
+    assert_eq!(
+        hint.encode(),
+        "event: sync_hint\ndata: {\"cursor\":\"cursor-1\"}\n\n"
+    );
     let shutdown = Frame::server_shutdown("2026-01-02T00:00:00Z");
     assert_eq!(shutdown.kind, FrameKind::ServerShutdown);
-    assert!(shutdown.encode().contains("\"at\":\"2026-01-02T00:00:00Z\""));
+    assert!(shutdown
+        .encode()
+        .contains("\"at\":\"2026-01-02T00:00:00Z\""));
     assert_eq!(heartbeat(), ": ping\n\n");
     assert_eq!(CACHE_CONTROL, "no-cache");
     assert_eq!(CONTENT_TYPE, "text/event-stream");
@@ -139,7 +173,11 @@ fn mark_delivered_is_idempotent() {
     mark_delivered(&mut conn, &n.id, "2026-01-02T00:01:00Z").expect("mark 1");
     mark_delivered(&mut conn, &n.id, "2026-01-02T00:02:00Z").expect("mark 2 幂等");
     let delivered: Option<String> = conn
-        .query_row("SELECT delivered_at FROM notifications WHERE id = ?1", [&n.id], |r| r.get(0))
+        .query_row(
+            "SELECT delivered_at FROM notifications WHERE id = ?1",
+            [&n.id],
+            |r| r.get(0),
+        )
         .expect("query");
     assert_eq!(delivered.as_deref(), Some("2026-01-02T00:01:00Z"));
 }

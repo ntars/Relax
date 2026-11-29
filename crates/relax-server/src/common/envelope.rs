@@ -13,7 +13,12 @@ fn meta(trace_id: &str) -> Meta {
 
 /// 成功信封：data 有值、error=null。
 pub fn ok_envelope<T>(data: T, trace_id: &str) -> Envelope<T> {
-    Envelope { ok: true, data: Some(data), error: None, meta: meta(trace_id) }
+    Envelope {
+        ok: true,
+        data: Some(data),
+        error: None,
+        meta: meta(trace_id),
+    }
 }
 
 /// 失败信封：error 携带契约错误码定义，data=null。

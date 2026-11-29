@@ -177,7 +177,15 @@ fn outbox_row_serializes_to_camel_case() -> Result<(), Box<dyn Error>> {
 #[test]
 fn change_serializes_to_camel_case() -> Result<(), Box<dyn Error>> {
     let value = serde_json::to_value(change("m1", 1))?;
-    for key in ["entity", "id", "op", "version", "updatedAt", "deleted", "payload"] {
+    for key in [
+        "entity",
+        "id",
+        "op",
+        "version",
+        "updatedAt",
+        "deleted",
+        "payload",
+    ] {
         assert!(value.get(key).is_some(), "camelCase 字段 {} 存在", key);
     }
     assert!(value.get("updated_at").is_none());

@@ -26,12 +26,18 @@ pub(crate) fn relay<R: Runtime>(
 }
 
 #[command]
-pub fn app_info<R: Runtime>(_app: AppHandle<R>, mobile: State<'_, Mobile<R>>) -> Result<Value, String> {
+pub fn app_info<R: Runtime>(
+    _app: AppHandle<R>,
+    mobile: State<'_, Mobile<R>>,
+) -> Result<Value, String> {
     relay(&mobile, "app_info", Value::Null)
 }
 
 #[command]
-pub fn network_type<R: Runtime>(_app: AppHandle<R>, mobile: State<'_, Mobile<R>>) -> Result<Value, String> {
+pub fn network_type<R: Runtime>(
+    _app: AppHandle<R>,
+    mobile: State<'_, Mobile<R>>,
+) -> Result<Value, String> {
     relay(&mobile, "network_type", Value::Null)
 }
 
@@ -44,17 +50,26 @@ pub fn ensure_notification_channel<R: Runtime>(
 }
 
 #[command]
-pub fn request_notifications<R: Runtime>(_app: AppHandle<R>, mobile: State<'_, Mobile<R>>) -> Result<Value, String> {
+pub fn request_notifications<R: Runtime>(
+    _app: AppHandle<R>,
+    mobile: State<'_, Mobile<R>>,
+) -> Result<Value, String> {
     relay(&mobile, "request_notifications", Value::Null)
 }
 
 #[command]
-pub fn request_exact_alarm<R: Runtime>(_app: AppHandle<R>, mobile: State<'_, Mobile<R>>) -> Result<Value, String> {
+pub fn request_exact_alarm<R: Runtime>(
+    _app: AppHandle<R>,
+    mobile: State<'_, Mobile<R>>,
+) -> Result<Value, String> {
     relay(&mobile, "request_exact_alarm", Value::Null)
 }
 
 #[command]
-pub fn request_ignore_battery<R: Runtime>(_app: AppHandle<R>, mobile: State<'_, Mobile<R>>) -> Result<Value, String> {
+pub fn request_ignore_battery<R: Runtime>(
+    _app: AppHandle<R>,
+    mobile: State<'_, Mobile<R>>,
+) -> Result<Value, String> {
     relay(&mobile, "request_ignore_battery", Value::Null)
 }
 
@@ -104,11 +119,17 @@ pub fn schedule_photo_sync<R: Runtime>(
 }
 
 #[command]
-pub fn start_sync_service<R: Runtime>(_app: AppHandle<R>, mobile: State<'_, Mobile<R>>) -> Result<Value, String> {
+pub fn start_sync_service<R: Runtime>(
+    _app: AppHandle<R>,
+    mobile: State<'_, Mobile<R>>,
+) -> Result<Value, String> {
     relay(&mobile, "start_sync_service", Value::Null)
 }
 
 #[command]
-pub fn stop_sync_service<R: Runtime>(_app: AppHandle<R>, mobile: State<'_, Mobile<R>>) -> Result<Value, String> {
+pub fn stop_sync_service<R: Runtime>(
+    _app: AppHandle<R>,
+    mobile: State<'_, Mobile<R>>,
+) -> Result<Value, String> {
     relay(&mobile, "stop_sync_service", Value::Null)
 }

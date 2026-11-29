@@ -4,8 +4,8 @@ use std::error::Error;
 
 use relax_client::transfer::{
     chunk_range, chunk_sha256, downloaded_from_content_range, recycle_expired_default,
-    total_chunks, DownloadResume, InitResponse, TransferError, UploadSession,
-    DEFAULT_CHUNK_SIZE, RECYCLE_RETENTION_DAYS,
+    total_chunks, DownloadResume, InitResponse, TransferError, UploadSession, DEFAULT_CHUNK_SIZE,
+    RECYCLE_RETENTION_DAYS,
 };
 
 fn init(upload_id: &str, chunk_size: i64, received: &[u32]) -> InitResponse {
@@ -22,8 +22,14 @@ fn total_chunks_rounds_up_and_zero_size() -> Result<(), Box<dyn Error>> {
     assert_eq!(total_chunks(0, 10)?, 0);
     assert_eq!(total_chunks(25, 10)?, 3);
     assert_eq!(total_chunks(20, 10)?, 2);
-    assert!(matches!(total_chunks(-1, 10), Err(TransferError::InvalidParam)));
-    assert!(matches!(total_chunks(10, 0), Err(TransferError::InvalidParam)));
+    assert!(matches!(
+        total_chunks(-1, 10),
+        Err(TransferError::InvalidParam)
+    ));
+    assert!(matches!(
+        total_chunks(10, 0),
+        Err(TransferError::InvalidParam)
+    ));
     Ok(())
 }
 
@@ -55,7 +61,11 @@ fn interrupt_then_resume_narrows_pending_to_newly_received() -> Result<(), Box<d
     // 中断重启：服务端 received_chunks_json 已持久化 [0,1,3]，续传只传片 2。
     session.resume(&init("u1", 10, &[0, 1, 3]))?;
     assert_eq!(session.received, vec![0, 1, 3]);
-    assert_eq!(session.pending_chunks()?, vec![2], "续传不从 0 开始，只补缺失片");
+    assert_eq!(
+        session.pending_chunks()?,
+        vec![2],
+        "续传不从 0 开始，只补缺失片"
+    );
     Ok(())
 }
 
@@ -88,7 +98,10 @@ fn chunk_range_covers_last_partial_chunk() -> Result<(), Box<dyn Error>> {
     // 25 字节 / 10 分片 = [0,10), [10,20), [20,25)。
     assert_eq!(chunk_range(25, 10, 0)?, (0, 10));
     assert_eq!(chunk_range(25, 10, 2)?, (20, 5));
-    assert!(matches!(chunk_range(25, 10, 3), Err(TransferError::InvalidParam)));
+    assert!(matches!(
+        chunk_range(25, 10, 3),
+        Err(TransferError::InvalidParam)
+    ));
     Ok(())
 }
 

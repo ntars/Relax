@@ -1,9 +1,8 @@
 //! C2.3 验收：内嵌 CA 只信私有根 + 信封按 code 分支 + 错误映射（手册 4.5 / 3.2 / 3.3）。
 
 use relax_client::net::{
-    classify_reqwest_error, code_for_contract, code_for_tls, code_for_unreachable,
-    embedded_ca_pem, error_code_of, http_client, load_root_store, parse_envelope, ApiFailure,
-    TransportKind,
+    classify_reqwest_error, code_for_contract, code_for_tls, code_for_unreachable, embedded_ca_pem,
+    error_code_of, http_client, load_root_store, parse_envelope, ApiFailure, TransportKind,
 };
 use relax_contracts::{error, is_compatible, version};
 

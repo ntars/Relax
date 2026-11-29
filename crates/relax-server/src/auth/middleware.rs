@@ -7,10 +7,10 @@ use axum::http::HeaderMap;
 use chrono::Utc;
 use relax_contracts::capabilities;
 use rusqlite::Connection;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use crate::{
-    auth::{AuthError, store},
+    auth::{store, AuthError},
     migrate::init_pragmas,
 };
 
@@ -35,10 +35,11 @@ fn all_capabilities() -> &'static [String] {
         struct Caps {
             capabilities: serde_json::Map<String, Value>,
         }
-        let caps: Caps = match serde_json::from_str(include_str!("../../../../contracts/capabilities.json")) {
-            Ok(c) => c,
-            Err(_) => return Vec::new(),
-        };
+        let caps: Caps =
+            match serde_json::from_str(include_str!("../../../../contracts/capabilities.json")) {
+                Ok(c) => c,
+                Err(_) => return Vec::new(),
+            };
         let mut names: Vec<String> = caps.capabilities.keys().cloned().collect();
         names.sort();
         names
@@ -85,7 +86,11 @@ pub fn authenticate(conn: &Connection, session_token: &str) -> Result<Principal,
 }
 
 /// 认证 + 能力判定一步到位（handler 首选，保证判定只发生一次）。
-pub fn authorize(conn: &Connection, session_token: &str, cap: &str) -> Result<Principal, AuthError> {
+pub fn authorize(
+    conn: &Connection,
+    session_token: &str,
+    cap: &str,
+) -> Result<Principal, AuthError> {
     let principal = authenticate(conn, session_token)?;
     require(&principal.role, cap)?;
     Ok(principal)
@@ -93,7 +98,8 @@ pub fn authorize(conn: &Connection, session_token: &str, cap: &str) -> Result<Pr
 
 /// /auth/me 的数据体：{member, device, capabilities}。
 pub fn me_data(conn: &Connection, principal: &Principal) -> Result<Value, AuthError> {
-    let member = store::get_member(conn, &principal.member_id)?.ok_or(AuthError::Unauthenticated)?;
+    let member =
+        store::get_member(conn, &principal.member_id)?.ok_or(AuthError::Unauthenticated)?;
     let device = store::get_device(conn, &principal.device_id)?.ok_or(AuthError::DeviceRevoked)?;
     Ok(json!({
         "member": { "id": member.id, "name": member.name, "role": member.role },
@@ -111,7 +117,8 @@ pub fn bearer_token(headers: &HeaderMap) -> Option<String> {
             }
         }
     }
-    headers.get("x-session-token")
+    headers
+        .get("x-session-token")
         .and_then(|h| h.to_str().ok())
         .filter(|s| !s.is_empty())
         .map(|s| s.to_string())

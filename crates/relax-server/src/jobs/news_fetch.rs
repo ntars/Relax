@@ -6,8 +6,8 @@
 use std::net::IpAddr;
 
 use crate::modules::news::{
-    Feed, NewsError, NewsItem, record_failure, record_success, validate_feed_url,
-    validate_resolved_ip,
+    record_failure, record_success, validate_feed_url, validate_resolved_ip, Feed, NewsError,
+    NewsItem,
 };
 
 /// 一次重定向决策：给定当前 URL 与解析出的 IP 列表，校验是否允许继续请求。

@@ -1,12 +1,12 @@
 //! C3.3 验收：作息模块 + 家庭/个人覆盖优先级（手册 4.4 / 5.7 / 6.6-1 / 7.3）。
 //! 真打 SQLite（migrate 建表），不 mock 返回码。
 
-use rusqlite::Connection;
 use relax_server::migrate::migrate;
 use relax_server::modules::routines::{
-    CreateRoutineRequest, RoutineError, UpdateRoutineRequest, can_edit_personal, can_manage_family,
-    can_read, code, create, error_code, list, soft_delete, update,
+    can_edit_personal, can_manage_family, can_read, code, create, error_code, list, soft_delete,
+    update, CreateRoutineRequest, RoutineError, UpdateRoutineRequest,
 };
+use rusqlite::Connection;
 
 fn setup_db() -> Connection {
     let mut conn = Connection::open_in_memory().expect("in-memory db");
@@ -65,8 +65,14 @@ fn role_capabilities() {
     assert_eq!(err, RoutineError::Forbidden);
     assert_eq!(error_code(&err), 1006);
     // MEMBER 建家庭作息 → 403
-    let err = create(&mut conn, &family_req("起床", "wake", 420), "m3", "MEMBER", T0)
-        .expect_err("member family");
+    let err = create(
+        &mut conn,
+        &family_req("起床", "wake", 420),
+        "m3",
+        "MEMBER",
+        T0,
+    )
+    .expect_err("member family");
     assert_eq!(err.code(), code::FORBIDDEN);
 }
 
@@ -75,22 +81,50 @@ fn role_capabilities() {
 #[test]
 fn list_family_without_member_returns_family_baseline() {
     let mut conn = setup_db();
-    let _ = create(&mut conn, &family_req("晨读", "read", 420), "m1", "OWNER", T0).expect("family");
-    let _ = create(&mut conn, &family_req("睡觉", "sleep", 1320), "m1", "OWNER", T0).expect("family");
+    let _ = create(
+        &mut conn,
+        &family_req("晨读", "read", 420),
+        "m1",
+        "OWNER",
+        T0,
+    )
+    .expect("family");
+    let _ = create(
+        &mut conn,
+        &family_req("睡觉", "sleep", 1320),
+        "m1",
+        "OWNER",
+        T0,
+    )
+    .expect("family");
     // 不传 memberId：Alice 视角，两条家庭作息
     let views = list(&conn, None, "m1", "OWNER").expect("list");
     assert_eq!(views.len(), 2);
-    assert!(views.iter().all(|v| v.routine.is_family() && !v.overrides_family));
+    assert!(views
+        .iter()
+        .all(|v| v.routine.is_family() && !v.overrides_family));
     assert_eq!(views[0].routine.kind, "read"); // start_minute 升序
 }
 
 #[test]
 fn personal_overrides_family_same_kind() {
     let mut conn = setup_db();
-    let _family_read = create(&mut conn, &family_req("家庭晨读", "read", 420), "m1", "OWNER", T0)
-        .expect("family read");
-    let family_sleep = create(&mut conn, &family_req("家庭睡觉", "sleep", 1320), "m1", "OWNER", T0)
-        .expect("family sleep");
+    let _family_read = create(
+        &mut conn,
+        &family_req("家庭晨读", "read", 420),
+        "m1",
+        "OWNER",
+        T0,
+    )
+    .expect("family read");
+    let family_sleep = create(
+        &mut conn,
+        &family_req("家庭睡觉", "sleep", 1320),
+        "m1",
+        "OWNER",
+        T0,
+    )
+    .expect("family sleep");
     // Cara 个人覆盖 read（同 kind）
     let personal = create(
         &mut conn,
@@ -117,8 +151,14 @@ fn personal_overrides_family_same_kind() {
 #[test]
 fn personal_only_routines_are_appended() {
     let mut conn = setup_db();
-    let _ = create(&mut conn, &family_req("家庭睡觉", "sleep", 1320), "m1", "OWNER", T0)
-        .expect("family");
+    let _ = create(
+        &mut conn,
+        &family_req("家庭睡觉", "sleep", 1320),
+        "m1",
+        "OWNER",
+        T0,
+    )
+    .expect("family");
     // Cara 个人独有 kind=exercise
     let _ = create(
         &mut conn,
@@ -138,8 +178,14 @@ fn personal_only_routines_are_appended() {
 #[test]
 fn list_specific_member_returns_only_their_personal() {
     let mut conn = setup_db();
-    let _ = create(&mut conn, &family_req("家庭", "wake", 420), "m1", "OWNER", T0)
-        .expect("family");
+    let _ = create(
+        &mut conn,
+        &family_req("家庭", "wake", 420),
+        "m1",
+        "OWNER",
+        T0,
+    )
+    .expect("family");
     let _ = create(
         &mut conn,
         &personal_req("m3", "Cara 起床", "wake", 450),
@@ -244,8 +290,14 @@ fn invalid_fields_rejected() {
 #[test]
 fn soft_delete_then_not_found_and_already_deleted() {
     let mut conn = setup_db();
-    let r = create(&mut conn, &family_req("待删", "wake", 420), "m1", "OWNER", T0)
-        .expect("create");
+    let r = create(
+        &mut conn,
+        &family_req("待删", "wake", 420),
+        "m1",
+        "OWNER",
+        T0,
+    )
+    .expect("create");
     soft_delete(&mut conn, &r.id, "m1", "OWNER", T0).expect("delete");
     assert!(list(&conn, None, "m1", "OWNER").expect("list").is_empty());
     let err = soft_delete(&mut conn, &r.id, "m1", "OWNER", T0).expect_err("twice");

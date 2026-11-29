@@ -1,4 +1,7 @@
-use axum::{Router, routing::{get, post}, Json};
+use axum::{
+    routing::{get, post},
+    Json, Router,
+};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 

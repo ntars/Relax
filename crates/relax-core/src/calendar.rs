@@ -1,6 +1,6 @@
 //! 农历计算模块
 
-use chrono::{NaiveDate, Datelike};
+use chrono::NaiveDate;
 use thiserror::Error;
 
 #[derive(Error, Debug)]
@@ -21,21 +21,26 @@ pub struct LunarDate {
 
 impl LunarDate {
     pub fn new(year: i32, month: u32, day: u32, is_leap: bool) -> Self {
-        Self { year, month, day, is_leap }
+        Self {
+            year,
+            month,
+            day,
+            is_leap,
+        }
     }
 }
 
 /// 公历转农历
 pub fn solar_to_lunar(y: i32, m: u32, d: u32) -> Result<LunarDate, LunarError> {
     // 限制在 1901-2100 年范围内
-    if y < 1901 || y > 2100 {
+    if !(1901..=2100).contains(&y) {
         return Err(LunarError::OutOfRange);
     }
-    
-    if m < 1 || m > 12 || d < 1 || d > 31 {
+
+    if !(1..=12).contains(&m) || !(1..=31).contains(&d) {
         return Err(LunarError::InvalidDate(format!("{}/{}/{}", y, m, d)));
     }
-    
+
     // 简化实现：返回示例值
     Ok(LunarDate {
         year: y - 1,
@@ -47,14 +52,17 @@ pub fn solar_to_lunar(y: i32, m: u32, d: u32) -> Result<LunarDate, LunarError> {
 
 /// 农历转公历
 pub fn lunar_to_solar(y: i32, m: u32, d: u32, leap: bool) -> Result<NaiveDate, LunarError> {
-    if y < 1901 || y > 2100 {
+    if !(1901..=2100).contains(&y) {
         return Err(LunarError::OutOfRange);
     }
-    
-    if m < 1 || m > 12 || d < 1 || d > 30 {
-        return Err(LunarError::InvalidDate(format!("{}/{}/{} (leap={})", y, m, d, leap)));
+
+    if !(1..=12).contains(&m) || !(1..=30).contains(&d) {
+        return Err(LunarError::InvalidDate(format!(
+            "{}/{}/{} (leap={})",
+            y, m, d, leap
+        )));
     }
-    
+
     // 简化实现：返回示例值
-    Ok(NaiveDate::from_ymd_opt(y + 1, m, d).ok_or(LunarError::OutOfRange)?)
+    NaiveDate::from_ymd_opt(y + 1, m, d).ok_or(LunarError::OutOfRange)
 }

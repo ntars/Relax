@@ -59,16 +59,24 @@ pub async fn news_list() -> Result<Value, String> {
     let resp = reqwest::get(&url)
         .await
         .map_err(|_| "4004:新闻源不可达".to_string())?;
-    let body: Value = resp.json().await.map_err(|_| "5005:新闻源解析失败".to_string())?;
+    let body: Value = resp
+        .json()
+        .await
+        .map_err(|_| "5005:新闻源解析失败".to_string())?;
     if !body.get("ok").and_then(Value::as_bool).unwrap_or(false) {
         return Err(envelope_err(&body));
     }
     let mut items: Vec<NewsItem> = serde_json::from_value(
-        body.get("data").and_then(|d| d.get("items")).cloned().unwrap_or_else(|| json!([])),
+        body.get("data")
+            .and_then(|d| d.get("items"))
+            .cloned()
+            .unwrap_or_else(|| json!([])),
     )
     .map_err(|_| "5005:新闻结构不符".to_string())?;
     {
-        let read = read_ids().lock().map_err(|_| "5001:本地态错误".to_string())?;
+        let read = read_ids()
+            .lock()
+            .map_err(|_| "5001:本地态错误".to_string())?;
         for it in &mut items {
             if read.contains(&it.id) {
                 it.read = true;
@@ -80,9 +88,16 @@ pub async fn news_list() -> Result<Value, String> {
     let feed_resp = reqwest::get(&feed_url)
         .await
         .map_err(|_| "4004:新闻源不可达".to_string())?;
-    let feed_body: Value = feed_resp.json().await.map_err(|_| "5005:新闻源解析失败".to_string())?;
+    let feed_body: Value = feed_resp
+        .json()
+        .await
+        .map_err(|_| "5005:新闻源解析失败".to_string())?;
     let feeds: Vec<NewsFeed> = serde_json::from_value(
-        feed_body.get("data").and_then(|d| d.get("feeds")).cloned().unwrap_or_else(|| json!([])),
+        feed_body
+            .get("data")
+            .and_then(|d| d.get("feeds"))
+            .cloned()
+            .unwrap_or_else(|| json!([])),
     )
     .map_err(|_| "5005:新闻源结构不符".to_string())?;
 
@@ -100,7 +115,10 @@ pub async fn news_add_feed(url: String, title: String) -> Result<Value, String> 
         .send()
         .await
         .map_err(|_| "4004:新闻源不可达".to_string())?;
-    let value: Value = resp.json().await.map_err(|_| "5005:新闻源解析失败".to_string())?;
+    let value: Value = resp
+        .json()
+        .await
+        .map_err(|_| "5005:新闻源解析失败".to_string())?;
     if !value.get("ok").and_then(Value::as_bool).unwrap_or(false) {
         return Err(envelope_err(&value));
     }
@@ -116,7 +134,10 @@ pub async fn news_remove_feed(id: String) -> Result<Value, String> {
         .send()
         .await
         .map_err(|_| "4004:新闻源不可达".to_string())?;
-    let value: Value = resp.json().await.map_err(|_| "5005:新闻源解析失败".to_string())?;
+    let value: Value = resp
+        .json()
+        .await
+        .map_err(|_| "5005:新闻源解析失败".to_string())?;
     if !value.get("ok").and_then(Value::as_bool).unwrap_or(false) {
         return Err(envelope_err(&value));
     }
@@ -127,7 +148,9 @@ pub async fn news_remove_feed(id: String) -> Result<Value, String> {
 #[command]
 pub async fn news_mark_read(id: String) -> Result<Value, String> {
     {
-        let mut read = read_ids().lock().map_err(|_| "5001:本地态错误".to_string())?;
+        let mut read = read_ids()
+            .lock()
+            .map_err(|_| "5001:本地态错误".to_string())?;
         if !read.contains(&id) {
             read.push(id.clone());
         }

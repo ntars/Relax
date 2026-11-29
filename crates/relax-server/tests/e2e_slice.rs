@@ -2,13 +2,13 @@
 //! 单线程跑（--test-threads=1）：内存库 + migrate，逐层驱动 service，验证跨模块契约一致。
 
 use chrono::{Duration, Utc};
-use rusqlite::Connection;
 use relax_server::auth::{self, middleware};
 use relax_server::migrate::migrate;
 use relax_server::modules::chat::{self, SendMessageRequest};
 use relax_server::modules::notifications::{self, CreateNotification};
 use relax_server::modules::sync::{self, PushOp};
 use relax_server::realtime::{self, Frame};
+use rusqlite::Connection;
 
 const NOW: &str = "2026-01-02T00:00:00Z";
 const PASSWORD: &str = "correct-horse-battery";
@@ -18,8 +18,8 @@ fn setup() -> (Connection, auth::service::Config, String) {
     migrate(&mut conn).expect("迁移");
     let cfg = auth::service::Config::new(b"test-master-secret-at-least-32-bytes-long");
     let expires = (Utc::now() + Duration::days(1)).to_rfc3339();
-    let invite = auth::service::create_invite(&conn, "OWNER", 1, &expires, "seed-owner")
-        .expect("建邀请码");
+    let invite =
+        auth::service::create_invite(&conn, "OWNER", 1, &expires, "seed-owner").expect("建邀请码");
     (conn, cfg, invite)
 }
 

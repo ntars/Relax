@@ -9,13 +9,27 @@ use std::path::PathBuf;
 fn gen_cert_produces_all_artifacts() {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-gen-cert");
     let _ = fs::remove_dir_all(&dir);
-    generate(&dir, &["relax.local".to_string(), "127.0.0.1".to_string()], 825)
-        .expect("generate");
+    generate(
+        &dir,
+        &["relax.local".to_string(), "127.0.0.1".to_string()],
+        825,
+    )
+    .expect("generate");
 
-    for name in ["ca.pem", "server.pem", "ca.key", "server.key", "fingerprint.txt"] {
+    for name in [
+        "ca.pem",
+        "server.pem",
+        "ca.key",
+        "server.key",
+        "fingerprint.txt",
+    ] {
         let path = dir.join(name);
         assert!(path.exists(), "缺少 {}", name);
-        assert!(fs::metadata(&path).expect("meta").len() > 0, "{} 为空", name);
+        assert!(
+            fs::metadata(&path).expect("meta").len() > 0,
+            "{} 为空",
+            name
+        );
     }
 
     let ca = fs::read_to_string(dir.join("ca.pem")).expect("ca.pem");
@@ -26,10 +40,17 @@ fn gen_cert_produces_all_artifacts() {
     let fp = fs::read_to_string(dir.join("fingerprint.txt")).expect("fp");
     let fp = fp.trim();
     assert_eq!(fp.len(), 64, "fingerprint 非 SHA-256 十六进制");
-    assert!(fp.chars().all(|c| c.is_ascii_hexdigit()), "fingerprint 含非十六进制字符");
+    assert!(
+        fp.chars().all(|c| c.is_ascii_hexdigit()),
+        "fingerprint 含非十六进制字符"
+    );
 
     for key in ["ca.key", "server.key"] {
-        let mode = fs::metadata(dir.join(key)).expect("meta").permissions().mode() & 0o777;
+        let mode = fs::metadata(dir.join(key))
+            .expect("meta")
+            .permissions()
+            .mode()
+            & 0o777;
         assert_eq!(mode, 0o600, "{} 权限应为 0600, 实为 {:o}", key, mode);
     }
 

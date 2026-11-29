@@ -6,8 +6,8 @@
 use chrono::{Duration, NaiveDateTime};
 use rusqlite::Connection;
 
-use crate::modules::notifications::{CreateNotification, Notification, NotifyError, create};
-use crate::modules::schedules::{Occurrence, list, occurrences, parse_iso};
+use crate::modules::notifications::{create, CreateNotification, Notification, NotifyError};
+use crate::modules::schedules::{list, occurrences, parse_iso, Occurrence};
 use relax_core::occurrence_key;
 
 /// 预排窗口（手册 4.7 reminder.horizonDays = 7）。
@@ -123,7 +123,12 @@ pub fn emit(
     due: &DueReminder,
     now: &str,
 ) -> Result<Notification, NotifyError> {
-    let schedule_id = due.occurrence_key.split('|').next().unwrap_or("").to_string();
+    let schedule_id = due
+        .occurrence_key
+        .split('|')
+        .next()
+        .unwrap_or("")
+        .to_string();
     let req = CreateNotification {
         member_id: due.member_id.clone(),
         notification_type: "reminder".to_string(),
@@ -137,9 +142,11 @@ pub fn emit(
 }
 
 fn count_notifications(conn: &Connection) -> Result<usize, NotifyError> {
-    conn.query_row("SELECT count(*) FROM notifications", [], |r| r.get::<_, i64>(0))
-        .map(|n| n as usize)
-        .map_err(|_| NotifyError::DbError)
+    conn.query_row("SELECT count(*) FROM notifications", [], |r| {
+        r.get::<_, i64>(0)
+    })
+    .map(|n| n as usize)
+    .map_err(|_| NotifyError::DbError)
 }
 
 /// 批量落通知并统计：(实际新增数, 因去重跳过的重复数)。

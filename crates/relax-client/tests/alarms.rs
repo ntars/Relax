@@ -4,7 +4,7 @@ use std::error::Error;
 
 use chrono::{Duration, Utc};
 use relax_client::alarms::{
-    key_for, lunar_to_solar, plan_alarms, pending_reschedule, stage, AlarmCapability, AlarmError,
+    key_for, lunar_to_solar, pending_reschedule, plan_alarms, stage, AlarmCapability, AlarmError,
     OccurrenceInput, ALARM_HORIZON_DAYS, REMIND_BEFORE_MINUTES,
 };
 use relax_client::store::{AlarmRow, Store};
@@ -19,7 +19,7 @@ fn iso(offset_days: i64, hour: u32) -> String {
         .and_hms_opt(hour, 0, 0)
         .unwrap()
         .and_utc())
-        .to_rfc3339()
+    .to_rfc3339()
 }
 
 fn occ(id: &str, starts_at: String) -> OccurrenceInput {
@@ -61,7 +61,13 @@ fn plan_only_future_seven_days() -> Result<(), Box<dyn Error>> {
     let at_now = occ("now", "2026-01-01T00:10:00Z".to_string()); // at == now，不排
     let past = occ("past", "2025-12-31T00:00:00Z".to_string());
     let beyond = occ("far", "2026-01-10T00:00:00Z".to_string()); // at > now+7d
-    let plans = plan_alarms(&[within, at_now, past, beyond], NOW, "m1", ALARM_HORIZON_DAYS, &cap)?;
+    let plans = plan_alarms(
+        &[within, at_now, past, beyond],
+        NOW,
+        "m1",
+        ALARM_HORIZON_DAYS,
+        &cap,
+    )?;
     assert_eq!(plans.len(), 1, "只排未来 7 天窗口内的实例");
     assert_eq!(plans[0].title, "提醒-w");
     assert_eq!(
@@ -118,7 +124,10 @@ fn degraded_plan_carries_exact_flag() -> Result<(), Box<dyn Error>> {
     let a = occ("s1", "2026-01-02T08:00:00Z".to_string());
     let plans = plan_alarms(&[a], NOW, "m1", ALARM_HORIZON_DAYS, &cap)?;
     assert_eq!(plans.len(), 1);
-    assert!(!plans[0].exact, "降级计划标记 exact=false，由插件走 setAndAllowWhileIdle");
+    assert!(
+        !plans[0].exact,
+        "降级计划标记 exact=false，由插件走 setAndAllowWhileIdle"
+    );
     Ok(())
 }
 
@@ -184,7 +193,9 @@ struct StageGuard {
 }
 impl StageGuard {
     fn new() -> Self {
-        Self { store: Store::open_in_memory().unwrap() }
+        Self {
+            store: Store::open_in_memory().unwrap(),
+        }
     }
     fn count(&self) -> usize {
         self.store.alarm_count().unwrap()

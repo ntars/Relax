@@ -1,15 +1,16 @@
 //! 公告服务（C3.1）：发布（ADMIN+）+ 列表未读态 + 编辑版本冲突（7.3 version 大者胜）
-//! + 已读（幂等）+ 软删（deleted_at）+ @通知（复用 C1.6 notifications 去重通道）。
+//!   + 已读（幂等）+ 软删（deleted_at）+ @通知（复用 C1.6 notifications 去重通道）。
+//!
 //! 失败路径对齐手册 6.6-1（GUEST 发布 403/1006）与 7.3（低版本被拒 2004）。
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{params, Connection, OptionalExtension};
 use uuid::Uuid;
 
 use super::{
-    Announcement, AnnouncementError, AnnouncementView, CreateAnnouncementRequest,
-    UpdateAnnouncementRequest, can_publish, code,
+    can_publish, code, Announcement, AnnouncementError, AnnouncementView,
+    CreateAnnouncementRequest, UpdateAnnouncementRequest,
 };
-use crate::modules::notifications::{CreateNotification, create as create_notification};
+use crate::modules::notifications::{create as create_notification, CreateNotification};
 
 const SELECT_COLS: &str =
     "id, author_id, title, body, pinned, expires_at, attachment_ids_json, version, created_at, updated_at";
@@ -72,8 +73,8 @@ pub fn create(
     }
     validate_create(req)?;
     let id = Uuid::new_v4().to_string();
-    let attachment_json = serde_json::to_string(&req.attachment_ids)
-        .map_err(|_| AnnouncementError::InvalidParam)?;
+    let attachment_json =
+        serde_json::to_string(&req.attachment_ids).map_err(|_| AnnouncementError::InvalidParam)?;
     let pinned_i: i64 = if req.pinned { 1 } else { 0 };
     let result = conn.execute(
         "INSERT INTO announcements (id, author_id, title, body, pinned, expires_at, \

@@ -2,9 +2,9 @@
 //! 所有 token 只以 sha256 形态落库；不在此层写业务规则（留 service）。
 
 use chrono::{DateTime, Utc};
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{params, Connection, OptionalExtension};
 
-use super::{AuthError, token};
+use super::{token, AuthError};
 
 /// 成员行（只取 service 需要的列）。
 #[derive(Debug, Clone)]
@@ -59,7 +59,11 @@ pub fn get_member(conn: &Connection, id: &str) -> Result<Option<MemberRow>, Auth
 /// 插入成员。
 pub fn insert_member(
     conn: &Connection,
-    id: &str, name: &str, role: &str, password_hash: &str, now: &str,
+    id: &str,
+    name: &str,
+    role: &str,
+    password_hash: &str,
+    now: &str,
 ) -> Result<(), AuthError> {
     conn.execute(
         "INSERT INTO members(id,name,role,password_hash,status,version,created_at,updated_at) VALUES(?1,?2,?3,?4,'active',1,?5,?5)",
@@ -84,9 +88,14 @@ pub fn get_device(conn: &Connection, id: &str) -> Result<Option<DeviceRow>, Auth
     conn.query_row(
         "SELECT id,member_id,label,revoked_at FROM devices WHERE id=?1",
         [id],
-        |r| Ok(DeviceRow {
-            id: r.get(0)?, member_id: r.get(1)?, label: r.get(2)?, revoked_at: r.get(3)?,
-        }),
+        |r| {
+            Ok(DeviceRow {
+                id: r.get(0)?,
+                member_id: r.get(1)?,
+                label: r.get(2)?,
+                revoked_at: r.get(3)?,
+            })
+        },
     )
     .optional()
     .map_err(map_db)
@@ -94,7 +103,11 @@ pub fn get_device(conn: &Connection, id: &str) -> Result<Option<DeviceRow>, Auth
 
 /// 插入设备。
 pub fn insert_device(
-    conn: &Connection, id: &str, member_id: &str, label: &str, now: &str,
+    conn: &Connection,
+    id: &str,
+    member_id: &str,
+    label: &str,
+    now: &str,
 ) -> Result<(), AuthError> {
     conn.execute(
         "INSERT INTO devices(id,member_id,label,enrolled_at,version,updated_at) VALUES(?1,?2,?3,?4,1,?4)",
@@ -110,9 +123,14 @@ pub fn list_devices(conn: &Connection, member_id: &str) -> Result<Vec<DeviceRow>
         .prepare("SELECT id,member_id,label,revoked_at FROM devices WHERE member_id=?1 AND revoked_at IS NULL ORDER BY id")
         .map_err(map_db)?;
     let rows = stmt
-        .query_map([member_id], |r| Ok(DeviceRow {
-            id: r.get(0)?, member_id: r.get(1)?, label: r.get(2)?, revoked_at: r.get(3)?,
-        }))
+        .query_map([member_id], |r| {
+            Ok(DeviceRow {
+                id: r.get(0)?,
+                member_id: r.get(1)?,
+                label: r.get(2)?,
+                revoked_at: r.get(3)?,
+            })
+        })
         .map_err(map_db)?;
     let mut out = Vec::new();
     for row in rows {
@@ -132,14 +150,17 @@ pub fn revoke_device(conn: &mut Connection, id: &str, now: &str) -> Result<(), A
     // 手册 6.6#3：撤销设备后旧 session token 须返回 1008（DEVICE_REVOKED），
     // 而非删 session 导致 1001。设备维度统一拦截（authenticate/login 均查 revoked_at），
     // 保留 session 行供审计；不在此层重复判定。
-    tx.commit()
-    .map_err(map_db)
+    tx.commit().map_err(map_db)
 }
 
 /// 插入会话（token_hash 已由 token::token_hash 计算）。
 pub fn insert_session(
-    conn: &Connection, hash: &str, member_id: &str, device_id: &str,
-    created_at: &str, expires_at: &str,
+    conn: &Connection,
+    hash: &str,
+    member_id: &str,
+    device_id: &str,
+    created_at: &str,
+    expires_at: &str,
 ) -> Result<(), AuthError> {
     conn.execute(
         "INSERT INTO sessions(token_hash,member_id,device_id,created_at,expires_at) VALUES(?1,?2,?3,?4,?5)",
@@ -222,8 +243,13 @@ pub fn consume_invite(conn: &Connection, code: &str) -> Result<(), AuthError> {
 
 /// 插入邀请码（code 明文只用于生成 hash，不落库）。
 pub fn insert_invite(
-    conn: &Connection, code: &str, role: &str, max_uses: i64,
-    expires_at: &str, created_by: &str, now: &str,
+    conn: &Connection,
+    code: &str,
+    role: &str,
+    max_uses: i64,
+    expires_at: &str,
+    created_by: &str,
+    now: &str,
 ) -> Result<(), AuthError> {
     let hash = token::token_hash(code);
     conn.execute(
@@ -240,10 +266,16 @@ pub fn list_invites(conn: &Connection) -> Result<Vec<InviteRow>, AuthError> {
         .prepare("SELECT code_hash,role,max_uses,used_count,expires_at,created_by FROM invite_codes ORDER BY created_at")
         .map_err(map_db)?;
     let rows = stmt
-        .query_map([], |r| Ok(InviteRow {
-            code_hash: r.get(0)?, role: r.get(1)?, max_uses: r.get(2)?,
-            used_count: r.get(3)?, expires_at: r.get(4)?, created_by: r.get(5)?,
-        }))
+        .query_map([], |r| {
+            Ok(InviteRow {
+                code_hash: r.get(0)?,
+                role: r.get(1)?,
+                max_uses: r.get(2)?,
+                used_count: r.get(3)?,
+                expires_at: r.get(4)?,
+                created_by: r.get(5)?,
+            })
+        })
         .map_err(map_db)?;
     let mut out = Vec::new();
     for row in rows {
@@ -296,13 +328,21 @@ fn get_setting(conn: &Connection, key: &str) -> Result<Option<String>, AuthError
 
 /// 记录一次登录失败；达阈值则锁定并写入截止时间，返回是否已锁定。
 pub fn record_failure(
-    conn: &mut Connection, member_id: &str, threshold: i64, lock_until: &str, now: &str,
+    conn: &mut Connection,
+    member_id: &str,
+    threshold: i64,
+    lock_until: &str,
+    now: &str,
 ) -> Result<bool, AuthError> {
     let fkey = fail_key(member_id);
     let lkey = lock_key(member_id);
     let tx = conn.transaction().map_err(map_db)?;
     let raw = tx
-        .query_row("SELECT value_json FROM app_settings WHERE key=?1", [&fkey], |r| r.get::<_, String>(0))
+        .query_row(
+            "SELECT value_json FROM app_settings WHERE key=?1",
+            [&fkey],
+            |r| r.get::<_, String>(0),
+        )
         .optional()
         .map_err(map_db)?
         .unwrap_or_else(|| "0".to_string());
@@ -332,7 +372,11 @@ pub fn record_failure(
 }
 
 /// 检查锁定：锁定期内返回 true；到期则自动解锁并清计数。
-pub fn check_lock(conn: &mut Connection, member_id: &str, now: &DateTime<Utc>) -> Result<bool, AuthError> {
+pub fn check_lock(
+    conn: &mut Connection,
+    member_id: &str,
+    now: &DateTime<Utc>,
+) -> Result<bool, AuthError> {
     let lkey = lock_key(member_id);
     let Some(until) = get_setting(conn, &lkey)? else {
         return Ok(false);
@@ -350,10 +394,16 @@ pub fn check_lock(conn: &mut Connection, member_id: &str, now: &DateTime<Utc>) -
 /// 登录成功后清空失败计数、锁标志并解锁成员。
 pub fn clear_failures(conn: &mut Connection, member_id: &str, now: &str) -> Result<(), AuthError> {
     let tx = conn.transaction().map_err(map_db)?;
-    tx.execute("DELETE FROM app_settings WHERE key=?1", [fail_key(member_id)])
-        .map_err(map_db)?;
-    tx.execute("DELETE FROM app_settings WHERE key=?1", [lock_key(member_id)])
-        .map_err(map_db)?;
+    tx.execute(
+        "DELETE FROM app_settings WHERE key=?1",
+        [fail_key(member_id)],
+    )
+    .map_err(map_db)?;
+    tx.execute(
+        "DELETE FROM app_settings WHERE key=?1",
+        [lock_key(member_id)],
+    )
+    .map_err(map_db)?;
     tx.execute(
         "UPDATE members SET status='active',updated_at=?1 WHERE id=?2 AND status='locked'",
         params![now, member_id],

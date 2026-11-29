@@ -4,13 +4,12 @@
 use std::fs;
 use std::path::Path;
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{params, Connection, OptionalExtension};
 use uuid::Uuid;
 
 use super::{
-    FileError, FileRecord, InitUploadRequest, InitUploadResponse, Upload,
-    DEFAULT_CHUNK_SIZE, chunk_len, is_sha256_hex, normalize_mime, sha256_hex, storage_path,
-    total_chunks,
+    chunk_len, is_sha256_hex, normalize_mime, sha256_hex, storage_path, total_chunks, FileError,
+    FileRecord, InitUploadRequest, InitUploadResponse, Upload, DEFAULT_CHUNK_SIZE,
 };
 
 const UPLOAD_TTL_SECONDS: i64 = 24 * 3600;
@@ -25,22 +24,43 @@ const SELECT_FILE: &str =
 fn row_to_upload(r: &rusqlite::Row<'_>) -> rusqlite::Result<Upload> {
     let rc: String = r.get(7)?;
     Ok(Upload {
-        id: r.get(0)?, member_id: r.get(1)?, name: r.get(2)?, size: r.get(3)?,
-        sha256: r.get(4)?, mime: r.get(5)?, chunk_size: r.get(6)?,
+        id: r.get(0)?,
+        member_id: r.get(1)?,
+        name: r.get(2)?,
+        size: r.get(3)?,
+        sha256: r.get(4)?,
+        mime: r.get(5)?,
+        chunk_size: r.get(6)?,
         received_chunks: serde_json::from_str(&rc).unwrap_or_default(),
-        folder_id: r.get(8)?, source: r.get(9)?, captured_at: r.get(10)?,
-        device_id: r.get(11)?, status: r.get(12)?, created_at: r.get(13)?,
+        folder_id: r.get(8)?,
+        source: r.get(9)?,
+        captured_at: r.get(10)?,
+        device_id: r.get(11)?,
+        status: r.get(12)?,
+        created_at: r.get(13)?,
         expires_at: r.get(14)?,
     })
 }
 
 fn row_to_file(r: &rusqlite::Row<'_>) -> rusqlite::Result<FileRecord> {
     Ok(FileRecord {
-        id: r.get(0)?, folder_id: r.get(1)?, name: r.get(2)?, rel_path: r.get(3)?,
-        mime: r.get(4)?, size: r.get(5)?, sha256: r.get(6)?, storage_path: r.get(7)?,
-        thumbnail_path: r.get(8)?, source: r.get(9)?, captured_at: r.get(10)?,
-        device_id: r.get(11)?, uploaded_by: r.get(12)?, version: r.get(13)?,
-        created_at: r.get(14)?, updated_at: r.get(15)?, deleted_at: r.get(16)?,
+        id: r.get(0)?,
+        folder_id: r.get(1)?,
+        name: r.get(2)?,
+        rel_path: r.get(3)?,
+        mime: r.get(4)?,
+        size: r.get(5)?,
+        sha256: r.get(6)?,
+        storage_path: r.get(7)?,
+        thumbnail_path: r.get(8)?,
+        source: r.get(9)?,
+        captured_at: r.get(10)?,
+        device_id: r.get(11)?,
+        uploaded_by: r.get(12)?,
+        version: r.get(13)?,
+        created_at: r.get(14)?,
+        updated_at: r.get(15)?,
+        deleted_at: r.get(16)?,
         recycled_at: r.get(17)?,
     })
 }
@@ -61,7 +81,10 @@ pub fn file_by_id(conn: &Connection, id: &str) -> Result<Option<FileRecord>, Fil
 
 /// 校验 id 仅含安全字符（防路径穿越）。
 fn safe_id(id: &str) -> bool {
-    !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    !id.is_empty()
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
 /// init：创建 upload（或同 sha256+device+name 重连返回已有，续传）。
@@ -81,7 +104,11 @@ pub fn init_upload(
     let folder = req.folder_id.as_deref();
     if let Some(fid) = folder {
         let exists: Option<String> = conn
-            .query_row("SELECT id FROM folders WHERE id = ?1 AND deleted_at IS NULL", params![fid], |r| r.get(0))
+            .query_row(
+                "SELECT id FROM folders WHERE id = ?1 AND deleted_at IS NULL",
+                params![fid],
+                |r| r.get(0),
+            )
             .optional()
             .map_err(|_| FileError::DbError)?;
         if exists.is_none() {
@@ -98,8 +125,20 @@ pub fn init_upload(
          received_chunks_json, folder_id, source, captured_at, device_id, status, \
          created_at, expires_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,'open',?13,?14)",
         params![
-            id, member_id, req.name, req.size, req.sha256, mime, DEFAULT_CHUNK_SIZE as i64,
-            received_json, folder, req.source, req.captured_at, req.device_id, now, expires,
+            id,
+            member_id,
+            req.name,
+            req.size,
+            req.sha256,
+            mime,
+            DEFAULT_CHUNK_SIZE as i64,
+            received_json,
+            folder,
+            req.source,
+            req.captured_at,
+            req.device_id,
+            now,
+            expires,
         ],
     )
     .map_err(|_| FileError::DbError)?;
@@ -174,7 +213,8 @@ pub fn complete_upload(
         r.dedup();
         r
     };
-    if sorted.len() != total as usize || (total > 0 && sorted.first() != Some(&0))
+    if sorted.len() != total as usize
+        || (total > 0 && sorted.first() != Some(&0))
         || (total > 0 && sorted.last() != Some(&(total - 1)))
     {
         return Err(FileError::UploadInterrupted);
@@ -182,7 +222,10 @@ pub fn complete_upload(
     // 按序拼装
     let mut assembled = Vec::with_capacity(up.size as usize);
     for i in 0..total {
-        let part = base_dir.join("uploads").join(upload_id).join(format!("{i}.part"));
+        let part = base_dir
+            .join("uploads")
+            .join(upload_id)
+            .join(format!("{i}.part"));
         let bytes = fs::read(&part).map_err(|_| FileError::UploadInterrupted)?;
         assembled.extend_from_slice(&bytes);
     }
@@ -230,13 +273,21 @@ fn photo_dedupe(conn: &Connection, up: &Upload) -> Result<Option<FileRecord>, Fi
         "SELECT {SELECT_FILE} FROM files WHERE source = 'photo' AND sha256 = ?1 \
          AND device_id IS ?2 AND captured_at IS ?3 AND deleted_at IS NULL LIMIT 1"
     );
-    conn.query_row(&sql, params![up.sha256, up.device_id, up.captured_at], row_to_file)
-        .optional()
-        .map_err(|_| FileError::DbError)
+    conn.query_row(
+        &sql,
+        params![up.sha256, up.device_id, up.captured_at],
+        row_to_file,
+    )
+    .optional()
+    .map_err(|_| FileError::DbError)
 }
 
 /// abort：删除 upload 与临时分片（5.8 DELETE /uploads/{id}）。
-pub fn abort_upload(conn: &mut Connection, upload_id: &str, base_dir: &Path) -> Result<(), FileError> {
+pub fn abort_upload(
+    conn: &mut Connection,
+    upload_id: &str,
+    base_dir: &Path,
+) -> Result<(), FileError> {
     let up = upload_by_id(conn, upload_id)?.ok_or(FileError::NotFound)?;
     if !safe_id(upload_id) {
         return Err(FileError::InvalidParam);
@@ -274,9 +325,13 @@ pub fn list_files(
     }
     sql.push_str(" ORDER BY updated_at");
     let mut stmt = conn.prepare(&sql).map_err(|_| FileError::DbError)?;
-    let params: Vec<&dyn rusqlite::ToSql> = args.iter().map(|s| s as &dyn rusqlite::ToSql).collect();
-    let rows = stmt.query_map(params.as_slice(), row_to_file).map_err(|_| FileError::DbError)?;
-    rows.collect::<Result<Vec<_>, _>>().map_err(|_| FileError::DbError)
+    let params: Vec<&dyn rusqlite::ToSql> =
+        args.iter().map(|s| s as &dyn rusqlite::ToSql).collect();
+    let rows = stmt
+        .query_map(params.as_slice(), row_to_file)
+        .map_err(|_| FileError::DbError)?;
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|_| FileError::DbError)
 }
 
 /// 重命名/移动（version 乐观锁，不匹配 2004）。
@@ -316,5 +371,7 @@ pub fn epoch_to_rfc3339(secs: i64) -> String {
 
 /// 供测试读取已收分片（校验持久化）。
 pub fn received_chunks(conn: &Connection, upload_id: &str) -> Result<Vec<u32>, FileError> {
-    Ok(upload_by_id(conn, upload_id)?.ok_or(FileError::NotFound)?.received_chunks)
+    Ok(upload_by_id(conn, upload_id)?
+        .ok_or(FileError::NotFound)?
+        .received_chunks)
 }

@@ -1,15 +1,15 @@
 //! 邀请码路由接线（手册 5.2）：列出 / 创建，仅 OWNER/ADMIN（manage_members 能力）。
 //! 明文 code 只在创建响应出现一次，列表只返回 sha256 摘要不含明文。
 
-use axum::{Extension, Json, Router, http::HeaderMap, routing::get};
+use axum::{http::HeaderMap, routing::get, Extension, Json, Router};
 use chrono::{Duration, Utc};
 use relax_contracts::Envelope;
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use crate::{
-    auth::{AuthError, middleware, service, store},
-    common::{AppError, envelope::ok_envelope, trace::TraceId},
+    auth::{middleware, service, store, AuthError},
+    common::{envelope::ok_envelope, trace::TraceId, AppError},
 };
 
 #[derive(Debug, Deserialize)]
@@ -48,10 +48,12 @@ async fn list(
     let invites = store::list_invites(&conn).map_err(|e| middleware::to_app_error(e, &trace.0))?;
     let data: Vec<Value> = invites
         .iter()
-        .map(|i| json!({
-            "codeHash": i.code_hash, "role": i.role, "maxUses": i.max_uses,
-            "usedCount": i.used_count, "expiresAt": i.expires_at, "createdBy": i.created_by,
-        }))
+        .map(|i| {
+            json!({
+                "codeHash": i.code_hash, "role": i.role, "maxUses": i.max_uses,
+                "usedCount": i.used_count, "expiresAt": i.expires_at, "createdBy": i.created_by,
+            })
+        })
         .collect();
     Ok(Json(ok_envelope(json!(data), &trace.0)))
 }
@@ -63,11 +65,21 @@ async fn create(
 ) -> Result<Json<Envelope<Value>>, AppError> {
     let conn = middleware::open_db().map_err(|e| middleware::to_app_error(e, &trace.0))?;
     let principal = authorize_manager(&conn, &headers, &trace)?;
-    let expires = req.expires_at
+    let expires = req
+        .expires_at
         .unwrap_or_else(|| (Utc::now() + Duration::days(7)).to_rfc3339());
-    let code = service::create_invite(&conn, &req.role, req.max_uses, &expires, &principal.member_id)
-        .map_err(|e| middleware::to_app_error(e, &trace.0))?;
-    Ok(Json(ok_envelope(json!({ "code": code, "role": req.role, "expiresAt": expires }), &trace.0)))
+    let code = service::create_invite(
+        &conn,
+        &req.role,
+        req.max_uses,
+        &expires,
+        &principal.member_id,
+    )
+    .map_err(|e| middleware::to_app_error(e, &trace.0))?;
+    Ok(Json(ok_envelope(
+        json!({ "code": code, "role": req.role, "expiresAt": expires }),
+        &trace.0,
+    )))
 }
 
 pub fn router() -> Router {

@@ -22,7 +22,10 @@ fn matrix() -> &'static Matrix {
         let json = include_str!("../../../contracts/capabilities.json");
         let file: CapabilitiesFile = serde_json::from_str(json)
             .unwrap_or_else(|e| panic!("contracts/capabilities.json 解析失败: {}", e));
-        Matrix { roles: file.roles, capabilities: file.capabilities }
+        Matrix {
+            roles: file.roles,
+            capabilities: file.capabilities,
+        }
     })
 }
 

@@ -24,7 +24,7 @@ fn envelope_err(body: &Value) -> String {
     format!("{code}:{msg}")
 }
 
-fn data_field<'a>(body: &'a Value) -> &'a Value {
+fn data_field(body: &Value) -> &Value {
     body.get("data").unwrap_or(body)
 }
 

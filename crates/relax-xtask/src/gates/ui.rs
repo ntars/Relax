@@ -8,12 +8,25 @@ use std::path::Path;
 
 /// 9 类禁用符号。逐字匹配；命中即 FAIL。
 const FORBIDDEN: [&str; 13] = [
-    "fetch(", "XMLHttpRequest", "WebSocket", "EventSource", "axios", "ky(",
-    "localStorage", "sessionStorage", "indexedDB", "crypto.subtle", "atob(",
-    "new Function(", "eval(",
+    "fetch(",
+    "XMLHttpRequest",
+    "WebSocket",
+    "EventSource",
+    "axios",
+    "ky(",
+    "localStorage",
+    "sessionStorage",
+    "indexedDB",
+    "crypto.subtle",
+    "atob(",
+    "new Function(",
+    "eval(",
 ];
 const TS_CONFIG_FLAGS: [&str; 4] = [
-    "strict", "noUncheckedIndexedAccess", "noImplicitAny", "noUnusedLocals",
+    "strict",
+    "noUncheckedIndexedAccess",
+    "noImplicitAny",
+    "noUnusedLocals",
 ];
 
 pub fn check_ui() -> GateResult {
@@ -28,12 +41,18 @@ pub fn check_ui() -> GateResult {
     if problems.is_empty() {
         GateResult::pass("前端 0 禁用符号；tsconfig 四项严格；CSP connect-src 'none'")
     } else {
-        GateResult::fail(format!("check-ui 命中 {} 处:\n  {}", problems.len(), problems.join("\n  ")))
+        GateResult::fail(format!(
+            "check-ui 命中 {} 处:\n  {}",
+            problems.len(),
+            problems.join("\n  ")
+        ))
     }
 }
 
 fn scan_ts(dir: &Path, hits: &mut Vec<String>) {
-    let Ok(entries) = fs::read_dir(dir) else { return };
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
     let mut paths: Vec<_> = entries.filter_map(|e| e.ok().map(|e| e.path())).collect();
     paths.sort();
     for path in paths {
@@ -53,7 +72,9 @@ fn scan_ts(dir: &Path, hits: &mut Vec<String>) {
 }
 
 fn scan_file(path: &Path, hits: &mut Vec<String>) {
-    let Ok(text) = fs::read_to_string(path) else { return };
+    let Ok(text) = fs::read_to_string(path) else {
+        return;
+    };
     let rel = path.strip_prefix(root()).unwrap_or(path).display();
     for (i, line) in text.lines().enumerate() {
         let code = line.split("//").next().unwrap_or(""); // 忽略行尾注释
@@ -66,7 +87,11 @@ fn scan_file(path: &Path, hits: &mut Vec<String>) {
             hits.push(format!("{}:{}: 禁用 any 类型", rel, i + 1));
         }
         if code.contains("window.__TAURI__") {
-            hits.push(format!("{}:{}: 禁止直接访问 window.__TAURI__，须走封装层", rel, i + 1));
+            hits.push(format!(
+                "{}:{}: 禁止直接访问 window.__TAURI__，须走封装层",
+                rel,
+                i + 1
+            ));
         }
         // 三位错误码字面量比较：形如 === 1001 / !== 2003
         if code.contains("=== ") || code.contains("!== ") {
@@ -76,9 +101,15 @@ fn scan_file(path: &Path, hits: &mut Vec<String>) {
                 for op in ["=== ", "!== "] {
                     if let Some(pos) = code.find(op) {
                         let after = code[pos + op.len()..].trim_start();
-                        let prefix: String = after.chars().take_while(|c| c.is_ascii_digit()).collect();
+                        let prefix: String =
+                            after.chars().take_while(|c| c.is_ascii_digit()).collect();
                         if prefix.len() == 3 || prefix.len() == 4 {
-                            hits.push(format!("{}:{}: 三位错误码字面量比较 {}", rel, i + 1, prefix));
+                            hits.push(format!(
+                                "{}:{}: 三位错误码字面量比较 {}",
+                                rel,
+                                i + 1,
+                                prefix
+                            ));
                         }
                     }
                 }
@@ -132,7 +163,10 @@ fn check_csp() -> Vec<String> {
         problems.push("tauri.conf.json csp 为空".to_string());
     }
     let connect_ok = csp.contains("connect-src 'none'")
-        || (csp.contains("connect-src") && csp.contains("ipc:") && !csp.contains("http:") && !csp.contains("https:"));
+        || (csp.contains("connect-src")
+            && csp.contains("ipc:")
+            && !csp.contains("http:")
+            && !csp.contains("https:"));
     if !connect_ok {
         problems.push("CSP connect-src 必须为 'none' 或仅 ipc:".to_string());
     }

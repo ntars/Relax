@@ -5,6 +5,7 @@ use tauri::{
 
 mod commands;
 
+#[cfg(target_os = "android")]
 const PLUGIN_IDENTIFIER: &str = "dev.relax.mobile";
 
 pub struct Mobile<R: Runtime>(Option<PluginHandle<R>>);

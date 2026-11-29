@@ -38,14 +38,15 @@ pub struct ContractError {
 /// 解析 HTTP 响应体为信封：成功取 data，失败按 error.code → ApiFailure。
 /// 不读取 message：错误语义只由 code 决定（手册 3.2 硬规则）。
 pub fn parse_envelope<T: DeserializeOwned>(body: &str) -> Result<T, ApiFailure> {
-    let value: Value = serde_json::from_str(body)
-        .map_err(|_| ApiFailure::contract("local"))?;
-    let envelope: ApiEnvelope<T> = serde_json::from_value(value)
-        .map_err(|_| ApiFailure::contract("local"))?;
+    let value: Value = serde_json::from_str(body).map_err(|_| ApiFailure::contract("local"))?;
+    let envelope: ApiEnvelope<T> =
+        serde_json::from_value(value).map_err(|_| ApiFailure::contract("local"))?;
     if envelope.ok {
         return envelope.data.ok_or_else(|| ApiFailure::contract("local"));
     }
-    let err = envelope.error.ok_or_else(|| ApiFailure::contract("local"))?;
+    let err = envelope
+        .error
+        .ok_or_else(|| ApiFailure::contract("local"))?;
     Err(ApiFailure {
         code: err.code,
         name: err.name,

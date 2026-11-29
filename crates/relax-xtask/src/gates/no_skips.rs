@@ -16,12 +16,18 @@ pub fn check_no_skips() -> GateResult {
     if hits.is_empty() {
         GateResult::pass("0 个 skip 标记（#[ignore]/todo!/unimplemented!）")
     } else {
-        GateResult::fail(format!("发现 {} 处 skip 标记:\n  {}", hits.len(), hits.join("\n  ")))
+        GateResult::fail(format!(
+            "发现 {} 处 skip 标记:\n  {}",
+            hits.len(),
+            hits.join("\n  ")
+        ))
     }
 }
 
 fn scan_dir(dir: &Path, hits: &mut Vec<String>) {
-    let Ok(entries) = fs::read_dir(dir) else { return };
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
     let mut paths: Vec<_> = entries.filter_map(|e| e.ok().map(|e| e.path())).collect();
     paths.sort();
     for path in paths {
@@ -34,7 +40,9 @@ fn scan_dir(dir: &Path, hits: &mut Vec<String>) {
 }
 
 fn scan_file(path: &Path, hits: &mut Vec<String>) {
-    let Ok(text) = fs::read_to_string(path) else { return };
+    let Ok(text) = fs::read_to_string(path) else {
+        return;
+    };
     let rel = path.strip_prefix(root()).unwrap_or(path).display();
     // 剥离字符串字面量，避免门禁自身的 FORBIDDEN 数组误报。
     let code = crate::gates::scan::strip_strings(&text);

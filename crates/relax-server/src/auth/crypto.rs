@@ -1,9 +1,9 @@
 //! TOTP 密钥加密（手册 6.2：config.secret 经 HKDF 派生 + chacha20poly1305 加密）。
 //! 存储格式 hex(nonce[12] || ciphertext+tag[16+])，AAD 绑定 member_id 防串号。
 
-use chacha20poly1305::{ChaCha20Poly1305, KeyInit, Nonce, aead::Aead};
+use chacha20poly1305::{aead::Aead, ChaCha20Poly1305, KeyInit, Nonce};
 use hkdf::Hkdf;
-use rand::{RngCore, rngs::OsRng};
+use rand::{rngs::OsRng, RngCore};
 use sha2::Sha256;
 
 use super::AuthError;
@@ -55,7 +55,10 @@ mod tests {
     fn encrypt_decrypt_roundtrip() {
         let master = b"test-master-secret-at-least-32-bytes";
         let enc = encrypt_secret(master, "member-1", b"JBSWY3DPEHPK3PXP").unwrap();
-        assert_eq!(decrypt_secret(master, "member-1", &enc).unwrap(), b"JBSWY3DPEHPK3PXP");
+        assert_eq!(
+            decrypt_secret(master, "member-1", &enc).unwrap(),
+            b"JBSWY3DPEHPK3PXP"
+        );
     }
 
     #[test]

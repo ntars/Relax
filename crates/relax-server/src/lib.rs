@@ -1,23 +1,23 @@
 //! Relax Server - 服务端逻辑
 
-pub mod state;
-pub mod middleware;
-pub mod routes;
-pub mod migrate;
-pub mod cert;
-pub mod common;
 pub mod app;
 pub mod auth;
-pub mod modules;
+pub mod cert;
+pub mod common;
 pub mod doctor;
-pub mod realtime;
 pub mod jobs;
+pub mod middleware;
+pub mod migrate;
+pub mod modules;
+pub mod realtime;
+pub mod routes;
+pub mod state;
 
-pub use state::{AppState, AppInfo};
 pub use app::app;
-pub use common::{AppError, TraceId, ok_envelope, err_envelope};
+pub use common::{err_envelope, ok_envelope, AppError, TraceId};
+pub use migrate::{checksum, migrate, schema_version, MigrateError, MigrateOutcome};
 pub use routes::router;
-pub use migrate::{migrate, checksum, schema_version, MigrateError, MigrateOutcome};
+pub use state::{AppInfo, AppState};
 
 #[cfg(test)]
 mod tests {

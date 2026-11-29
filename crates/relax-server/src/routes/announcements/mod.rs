@@ -1,4 +1,7 @@
-use axum::{Router, routing::{get, post}, Json};
+use axum::{
+    routing::{get, post},
+    Json, Router,
+};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -31,7 +34,10 @@ pub async fn create_announcement(_req: Json<AnnouncementCreateRequest>) -> Json<
     }))
 }
 
-pub async fn update_announcement(_id: String, _req: Json<AnnouncementCreateRequest>) -> &'static str {
+pub async fn update_announcement(
+    _id: String,
+    _req: Json<AnnouncementCreateRequest>,
+) -> &'static str {
     "updated"
 }
 

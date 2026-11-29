@@ -1,15 +1,18 @@
 //! 身份路由接线（手册 5.2）：enroll/login/refresh/logout/me/TOTP。
 //! 认证与能力判定统一走 auth::middleware；本层只做请求解析与信封包装。
 
-use axum::{Extension, Json, Router, routing::{get, post}};
+use axum::{
+    routing::{get, post},
+    Extension, Json, Router,
+};
 use relax_contracts::Envelope;
 use rusqlite::Connection;
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use crate::{
-    auth::{AuthError, middleware, service, store},
-    common::{AppError, envelope::ok_envelope, trace::TraceId},
+    auth::{middleware, service, store, AuthError},
+    common::{envelope::ok_envelope, trace::TraceId, AppError},
 };
 
 #[derive(Debug, Deserialize)]
@@ -59,7 +62,8 @@ fn session_json(conn: &Connection, pair: &service::SessionPair) -> Result<Value,
 
 /// 从请求头取 session token；缺失归 1001。
 fn session_token(headers: &axum::http::HeaderMap, trace: &TraceId) -> Result<String, AppError> {
-    middleware::bearer_token(headers).ok_or_else(|| middleware::to_app_error(AuthError::Unauthenticated, &trace.0))
+    middleware::bearer_token(headers)
+        .ok_or_else(|| middleware::to_app_error(AuthError::Unauthenticated, &trace.0))
 }
 
 async fn enroll(
@@ -69,7 +73,13 @@ async fn enroll(
     let mut conn = middleware::open_db().map_err(|e| middleware::to_app_error(e, &trace.0))?;
     let cfg = middleware::config();
     let pair = service::enroll(
-        &mut conn, &cfg, &req.invite_code, &req.name, &req.password, &req.device_id, &req.device_label,
+        &mut conn,
+        &cfg,
+        &req.invite_code,
+        &req.name,
+        &req.password,
+        &req.device_id,
+        &req.device_label,
     )
     .map_err(|e| middleware::to_app_error(e, &trace.0))?;
     let data = session_json(&conn, &pair).map_err(|e| middleware::to_app_error(e, &trace.0))?;
@@ -83,7 +93,12 @@ async fn login(
     let mut conn = middleware::open_db().map_err(|e| middleware::to_app_error(e, &trace.0))?;
     let cfg = middleware::config();
     let pair = service::login(
-        &mut conn, &cfg, &req.member_id, &req.password, req.totp.as_deref(), &req.device_id,
+        &mut conn,
+        &cfg,
+        &req.member_id,
+        &req.password,
+        req.totp.as_deref(),
+        &req.device_id,
     )
     .map_err(|e| middleware::to_app_error(e, &trace.0))?;
     let data = session_json(&conn, &pair).map_err(|e| middleware::to_app_error(e, &trace.0))?;
@@ -118,8 +133,10 @@ async fn me(
 ) -> Result<Json<Envelope<Value>>, AppError> {
     let token = session_token(&headers, &trace)?;
     let conn = middleware::open_db().map_err(|e| middleware::to_app_error(e, &trace.0))?;
-    let principal = middleware::authenticate(&conn, &token).map_err(|e| middleware::to_app_error(e, &trace.0))?;
-    let data = middleware::me_data(&conn, &principal).map_err(|e| middleware::to_app_error(e, &trace.0))?;
+    let principal = middleware::authenticate(&conn, &token)
+        .map_err(|e| middleware::to_app_error(e, &trace.0))?;
+    let data = middleware::me_data(&conn, &principal)
+        .map_err(|e| middleware::to_app_error(e, &trace.0))?;
     Ok(Json(ok_envelope(data, &trace.0)))
 }
 
@@ -129,11 +146,15 @@ async fn totp_enable(
 ) -> Result<Json<Envelope<Value>>, AppError> {
     let token = session_token(&headers, &trace)?;
     let conn = middleware::open_db().map_err(|e| middleware::to_app_error(e, &trace.0))?;
-    let principal = middleware::authenticate(&conn, &token).map_err(|e| middleware::to_app_error(e, &trace.0))?;
+    let principal = middleware::authenticate(&conn, &token)
+        .map_err(|e| middleware::to_app_error(e, &trace.0))?;
     let cfg = middleware::config();
     let (secret, uri) = service::totp_enable(&conn, &cfg, &principal.member_id)
         .map_err(|e| middleware::to_app_error(e, &trace.0))?;
-    Ok(Json(ok_envelope(json!({ "secret": secret, "uri": uri }), &trace.0)))
+    Ok(Json(ok_envelope(
+        json!({ "secret": secret, "uri": uri }),
+        &trace.0,
+    )))
 }
 
 async fn totp_confirm(
@@ -143,7 +164,8 @@ async fn totp_confirm(
 ) -> Result<Json<Envelope<Value>>, AppError> {
     let token = session_token(&headers, &trace)?;
     let conn = middleware::open_db().map_err(|e| middleware::to_app_error(e, &trace.0))?;
-    let principal = middleware::authenticate(&conn, &token).map_err(|e| middleware::to_app_error(e, &trace.0))?;
+    let principal = middleware::authenticate(&conn, &token)
+        .map_err(|e| middleware::to_app_error(e, &trace.0))?;
     let cfg = middleware::config();
     service::totp_confirm(&conn, &cfg, &principal.member_id, &req.code)
         .map_err(|e| middleware::to_app_error(e, &trace.0))?;

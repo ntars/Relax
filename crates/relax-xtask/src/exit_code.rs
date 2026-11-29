@@ -61,9 +61,15 @@ mod tests {
     #[test]
     fn exit_codes_match_contract() {
         let all = [
-            (Exit::Ok, 0), (Exit::Unclassified, 1), (Exit::BadInput, 2),
-            (Exit::NotImplemented, 3), (Exit::Unsupported, 4), (Exit::MissingDep, 5),
-            (Exit::BuildFailed, 6), (Exit::ValidationFailed, 7), (Exit::Interrupted, 130),
+            (Exit::Ok, 0),
+            (Exit::Unclassified, 1),
+            (Exit::BadInput, 2),
+            (Exit::NotImplemented, 3),
+            (Exit::Unsupported, 4),
+            (Exit::MissingDep, 5),
+            (Exit::BuildFailed, 6),
+            (Exit::ValidationFailed, 7),
+            (Exit::Interrupted, 130),
         ];
         for (exit, code) in all {
             assert_eq!(exit.code(), code);

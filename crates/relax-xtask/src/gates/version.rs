@@ -32,7 +32,10 @@ pub fn check_version() -> GateResult {
         }
     }
     if let Some(v) = tauri {
-        problems.push(format!("tauri.conf.json 写了 version={}（应继承 Cargo，删除该键）", v));
+        problems.push(format!(
+            "tauri.conf.json 写了 version={}（应继承 Cargo，删除该键）",
+            v
+        ));
     }
 
     if problems.is_empty() {
@@ -59,7 +62,11 @@ fn read_cargo_version() -> Option<String> {
         }
         if in_workspace {
             if let Some(v) = t.strip_prefix("version") {
-                let v = v.trim_start().trim_start_matches('=').trim().trim_matches('"');
+                let v = v
+                    .trim_start()
+                    .trim_start_matches('=')
+                    .trim()
+                    .trim_matches('"');
                 if !v.is_empty() {
                     return Some(v.to_string());
                 }
@@ -87,7 +94,11 @@ fn read_changelog_version() -> Option<String> {
         if let Some(rest) = t.strip_prefix("## [") {
             if let Some(end) = rest.find(']') {
                 let v = &rest[..end];
-                if v.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(false) {
+                if v.chars()
+                    .next()
+                    .map(|c| c.is_ascii_digit())
+                    .unwrap_or(false)
+                {
                     return Some(v.to_string());
                 }
             }
@@ -129,7 +140,8 @@ pub fn apk_upgrade_check() -> GateResult {
     if problems.is_empty() {
         GateResult::pass(format!(
             "versionCode={} 单调递增（上版={}）；双版覆盖安装静态语义齐备；真机覆盖安装需 E3 演练",
-            read_version_code().unwrap_or(0), LAST_RELEASED_VERSION_CODE
+            read_version_code().unwrap_or(0),
+            LAST_RELEASED_VERSION_CODE
         ))
     } else {
         GateResult::fail(format!("APK 升级门禁未通过:\n  {}", problems.join("\n  ")))
@@ -144,7 +156,7 @@ fn read_version_code() -> Option<u64> {
     let colon = rest.find(':')?;
     let value: String = rest[colon + 1..]
         .trim_start()
-        .trim_start_matches(|c: char| c.is_ascii_digit() == false && c != '-')
+        .trim_start_matches(|c: char| !c.is_ascii_digit() && c != '-')
         .chars()
         .take_while(|c| c.is_ascii_digit())
         .collect();
@@ -155,8 +167,9 @@ fn read_version_code() -> Option<u64> {
 fn check_coverage_semantics() -> Result<String, String> {
     let gradle = fs::read_to_string(root().join("src-tauri/gen/android/app/build.gradle.kts"))
         .map_err(|e| format!("读 build.gradle.kts 失败: {e}"))?;
-    let example = fs::read_to_string(root().join("src-tauri/gen/android/keystore.properties.example"))
-        .map_err(|e| format!("读 keystore.properties.example 失败: {e}"))?;
+    let example =
+        fs::read_to_string(root().join("src-tauri/gen/android/keystore.properties.example"))
+            .map_err(|e| format!("读 keystore.properties.example 失败: {e}"))?;
     let tauri = fs::read_to_string(root().join("src-tauri/tauri.conf.json"))
         .map_err(|e| format!("读 tauri.conf.json 失败: {e}"))?;
     let gitignore = fs::read_to_string(root().join(".gitignore")).unwrap_or_default();
@@ -165,14 +178,17 @@ fn check_coverage_semantics() -> Result<String, String> {
     // 同包名：覆盖安装的前提是 applicationId 不变。
     if !tauri.contains("\"com.relax.family\"")
         || !gradle.contains("applicationId = \"com.relax.family\"")
-        || !gradle.contains("namespace = \"com.relax.family\"") {
+        || !gradle.contains("namespace = \"com.relax.family\"")
+    {
         missing.push("identifier / applicationId / namespace 不一致".into());
     }
     for token in [
         "signingConfigs.getByName(\"release\")", // release 必须签名
         "require(!isReleaseBuild || keystorePropsFile.exists())", // 缺文件 fail
-        "getProperty(\"storeFile\")", "getProperty(\"storePassword\")",
-        "getProperty(\"keyAlias\")", "getProperty(\"keyPassword\")",
+        "getProperty(\"storeFile\")",
+        "getProperty(\"storePassword\")",
+        "getProperty(\"keyAlias\")",
+        "getProperty(\"keyPassword\")",
     ] {
         if !gradle.contains(token) {
             missing.push(format!("build.gradle.kts 缺 {token}"));

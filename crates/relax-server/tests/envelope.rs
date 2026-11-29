@@ -9,9 +9,7 @@ use axum::{
 use relax_contracts::Envelope;
 use relax_server::{
     app,
-    common::{
-        err_envelope, ok_envelope, trace_id_from_headers, AppError,
-    },
+    common::{err_envelope, ok_envelope, trace_id_from_headers, AppError},
     state::{AppInfo, AppState},
 };
 use serde_json::{json, Value};
@@ -21,7 +19,9 @@ use tower::ServiceExt;
 
 fn test_state() -> AppState {
     AppState {
-        app_info: Arc::new(RwLock::new(AppInfo { version: "1.0.0".to_string() })),
+        app_info: Arc::new(RwLock::new(AppInfo {
+            version: "1.0.0".to_string(),
+        })),
     }
 }
 
@@ -37,7 +37,9 @@ async fn request(uri: &str, trace: Option<&str>) -> Response {
 }
 
 async fn envelope_of(resp: Response) -> Envelope<Value> {
-    let bytes = axum::body::to_bytes(resp.into_body(), 1024 * 1024).await.unwrap();
+    let bytes = axum::body::to_bytes(resp.into_body(), 1024 * 1024)
+        .await
+        .unwrap();
     serde_json::from_slice(&bytes).unwrap()
 }
 

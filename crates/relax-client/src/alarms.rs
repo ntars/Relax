@@ -172,7 +172,12 @@ pub fn stage(store: &Store, plans: &[AlarmPlan], scheduled_at: &str) -> Result<u
 }
 
 /// 农历生日/纪念日 → 公历日期（1900–2100），越界返回 4005。
-pub fn lunar_to_solar(year: i32, month: u32, day: u32, leap: bool) -> Result<NaiveDate, AlarmError> {
+pub fn lunar_to_solar(
+    year: i32,
+    month: u32,
+    day: u32,
+    leap: bool,
+) -> Result<NaiveDate, AlarmError> {
     relax_core::lunar_to_solar(year, month, day, leap).map_err(|_| AlarmError::LunarOutOfRange)
 }
 

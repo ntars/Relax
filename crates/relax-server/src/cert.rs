@@ -3,8 +3,8 @@
 //! 私钥只落本地、不入库、不进备份；fingerprint 是 CA DER 的 SHA-256。
 
 use rcgen::{
-    BasicConstraints, Certificate, CertificateParams, DnType, IsCa, KeyPair, KeyUsagePurpose,
-    date_time_ymd,
+    date_time_ymd, BasicConstraints, Certificate, CertificateParams, DnType, IsCa, KeyPair,
+    KeyUsagePurpose,
 };
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -35,18 +35,22 @@ pub fn generate(out: &Path, hosts: &[String], days: u32) -> Result<(), CertError
     ca_params.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
     ca_params.not_before = not_before;
     ca_params.not_after = not_after;
-    ca_params.distinguished_name.push(DnType::CommonName, "Relax Private CA");
+    ca_params
+        .distinguished_name
+        .push(DnType::CommonName, "Relax Private CA");
     let ca_key = KeyPair::generate().map_err(|e| CertError::Generate(e.to_string()))?;
     let ca_cert = ca_params
         .self_signed(&ca_key)
         .map_err(|e| CertError::Generate(e.to_string()))?;
 
     // CA 签发的服务器叶证书，SAN 覆盖全部 --san
-    let mut leaf_params = CertificateParams::new(hosts.to_vec())
-        .map_err(|e| CertError::Generate(e.to_string()))?;
+    let mut leaf_params =
+        CertificateParams::new(hosts.to_vec()).map_err(|e| CertError::Generate(e.to_string()))?;
     leaf_params.not_before = not_before;
     leaf_params.not_after = not_after;
-    leaf_params.distinguished_name.push(DnType::CommonName, &hosts[0]);
+    leaf_params
+        .distinguished_name
+        .push(DnType::CommonName, &hosts[0]);
     let leaf_key = KeyPair::generate().map_err(|e| CertError::Generate(e.to_string()))?;
     let leaf_cert = leaf_params
         .signed_by(&leaf_key, &ca_cert, &ca_key)
@@ -59,8 +63,11 @@ pub fn generate(out: &Path, hosts: &[String], days: u32) -> Result<(), CertError
     write_secret(out.join("server.key"), &leaf_key.serialize_pem())?;
 
     let digest = Sha256::digest(ca_cert.der().as_ref());
-    fs::write(out.join("fingerprint.txt"), format!("{}\n", hex::encode(digest)))
-        .map_err(|e| CertError::Io(e.to_string()))?;
+    fs::write(
+        out.join("fingerprint.txt"),
+        format!("{}\n", hex::encode(digest)),
+    )
+    .map_err(|e| CertError::Io(e.to_string()))?;
     Ok(())
 }
 

@@ -5,7 +5,7 @@
 use chrono::{Duration, Utc};
 use rusqlite::Connection;
 
-use super::{AuthError, crypto, password, store, token, totp};
+use super::{crypto, password, store, token, totp, AuthError};
 
 /// 服务配置（会话 30 天、锁定阈值 5、锁 15 分钟，手册 18.x 默认）。
 #[derive(Debug, Clone)]
@@ -88,10 +88,20 @@ fn issue_session(
     let session_token = token::new_token();
     let refresh_token = token::new_token();
     store::insert_session(
-        conn, &token::token_hash(&session_token), member_id, device_id, now_str, &expired,
+        conn,
+        &token::token_hash(&session_token),
+        member_id,
+        device_id,
+        now_str,
+        &expired,
     )?;
     store::insert_session(
-        conn, &token::token_hash(&refresh_token), member_id, device_id, now_str, &refresh_expired,
+        conn,
+        &token::token_hash(&refresh_token),
+        member_id,
+        device_id,
+        now_str,
+        &refresh_expired,
     )?;
     Ok(SessionPair {
         session_token,

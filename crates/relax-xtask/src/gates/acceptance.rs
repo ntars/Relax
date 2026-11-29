@@ -43,10 +43,8 @@ pub fn run_acceptance(honesty: bool) -> GateResult {
 fn check_error_codes_two_ends() -> Result<String, String> {
     let json_path = root().join("contracts/error-codes.json");
     let ts_path = root().join("ui/src/gen/error-codes.ts");
-    let json_text = fs::read_to_string(&json_path)
-        .map_err(|e| format!("读取契约失败: {e}"))?;
-    let ts_text = fs::read_to_string(&ts_path)
-        .map_err(|e| format!("读取生成 TS 失败: {e}"))?;
+    let json_text = fs::read_to_string(&json_path).map_err(|e| format!("读取契约失败: {e}"))?;
+    let ts_text = fs::read_to_string(&ts_path).map_err(|e| format!("读取生成 TS 失败: {e}"))?;
 
     let contract: serde_json::Value =
         serde_json::from_str(&json_text).map_err(|e| format!("解析契约 JSON 失败: {e}"))?;
@@ -60,7 +58,10 @@ fn check_error_codes_two_ends() -> Result<String, String> {
         let code = e.get("code").and_then(|v| v.as_u64()).unwrap_or(0);
         let name = e.get("name").and_then(|v| v.as_str()).unwrap_or("");
         let action = e.get("action").and_then(|v| v.as_str()).unwrap_or("");
-        let retryable = e.get("retryable").and_then(|v| v.as_bool()).unwrap_or(false);
+        let retryable = e
+            .get("retryable")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
 
         // 在 TS 里找该 code 的行：`CODE: { code: CODE, name: "...", ... action: "...", retryable: bool }`
         let needle = format!("{code}: {{ code: {code},");
@@ -86,7 +87,10 @@ fn check_error_codes_two_ends() -> Result<String, String> {
     if mismatches.is_empty() {
         Ok(format!("错误码两端语义一致（{} 项）", errors.len()))
     } else {
-        Err(format!("错误码两端语义不一致:\n    {}", mismatches.join("\n    ")))
+        Err(format!(
+            "错误码两端语义不一致:\n    {}",
+            mismatches.join("\n    ")
+        ))
     }
 }
 
@@ -96,12 +100,15 @@ fn check_error_codes_two_ends() -> Result<String, String> {
 /// 3. 所有产出报告的路径（report.rs / jobs/* / doctor.rs / backup.rs）都有 degraded 分支或 finalize。
 fn check_honesty_coverage() -> Result<String, String> {
     let report_rs = root().join("crates/relax-core/src/report.rs");
-    let report_text = fs::read_to_string(&report_rs)
-        .map_err(|e| format!("读取 report.rs 失败: {e}"))?;
+    let report_text =
+        fs::read_to_string(&report_rs).map_err(|e| format!("读取 report.rs 失败: {e}"))?;
     let code = super::scan::strip_strings(&report_text);
 
     let must_have = [
-        ("finalize 强制 integrity→complete=false", "has_integrity_gap()"),
+        (
+            "finalize 强制 integrity→complete=false",
+            "has_integrity_gap()",
+        ),
         ("finalize 强制 ok=false→complete=false", "!report.ok"),
         ("诚实性不变量校验", "honesty_violations"),
         ("complete=false 自动补 degraded", "REPORT_FAILED"),
@@ -123,8 +130,7 @@ fn check_honesty_coverage() -> Result<String, String> {
     ];
     for p in report_paths {
         let full = root().join(p);
-        let text = fs::read_to_string(&full)
-            .map_err(|e| format!("读取 {p} 失败: {e}"))?;
+        let text = fs::read_to_string(&full).map_err(|e| format!("读取 {p} 失败: {e}"))?;
         let code = super::scan::strip_strings(&text);
         if !code.contains("degrade") && !code.contains("Degraded") {
             failures.push(format!("{p} 无 degraded 分支"));
@@ -132,7 +138,10 @@ fn check_honesty_coverage() -> Result<String, String> {
     }
 
     if failures.is_empty() {
-        Ok(format!("诚实性铺满 PASS（finalize 硬规则 + {} 条报告路径含 degraded 分支）", report_paths.len()))
+        Ok(format!(
+            "诚实性铺满 PASS（finalize 硬规则 + {} 条报告路径含 degraded 分支）",
+            report_paths.len()
+        ))
     } else {
         Err(format!("诚实性铺满失败:\n    {}", failures.join("\n    ")))
     }

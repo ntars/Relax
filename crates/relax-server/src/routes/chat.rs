@@ -1,4 +1,7 @@
-use axum::{Router, routing::{post, get}, Json};
+use axum::{
+    routing::{get, post},
+    Json, Router,
+};
 use serde::{Deserialize, Serialize};
 
 pub struct ChatState {
@@ -54,7 +57,7 @@ pub struct MarkReadResponse {
 async fn send_message(Json(req): Json<SendMessageRequest>) -> Json<MessageResponse> {
     let id = uuid::Uuid::new_v4().to_string();
     let now = chrono::Utc::now().to_rfc3339();
-    
+
     Json(MessageResponse {
         id,
         content: req.content,
@@ -73,7 +76,9 @@ async fn list_messages(_req: Json<ChatListRequest>) -> Json<ChatListResponse> {
 }
 
 async fn mark_read(Json(req): Json<MarkReadRequest>) -> Json<MarkReadResponse> {
-    Json(MarkReadResponse { marked_count: req.message_ids.len() })
+    Json(MarkReadResponse {
+        marked_count: req.message_ids.len(),
+    })
 }
 
 pub fn router() -> Router {

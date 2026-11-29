@@ -1,13 +1,13 @@
 //! C3.1 验收：公告模块 + 已读 + @通知（手册 4.3 / 5.5 / 6.6-1 / 7.3）。
 //! 真打 SQLite（migrate 建表），不 mock 返回码。
 
-use rusqlite::Connection;
 use relax_server::migrate::migrate;
 use relax_server::modules::announcements::{
-    AnnouncementError, CreateAnnouncementRequest, UpdateAnnouncementRequest, can_publish, code,
-    create, error_code, list, mark_read, soft_delete, update,
+    can_publish, code, create, error_code, list, mark_read, soft_delete, update, AnnouncementError,
+    CreateAnnouncementRequest, UpdateAnnouncementRequest,
 };
 use relax_server::modules::notifications::list_unacked;
+use rusqlite::Connection;
 
 fn setup_db() -> Connection {
     let mut conn = Connection::open_in_memory().expect("in-memory db");
@@ -84,7 +84,13 @@ fn create_list_unread_and_read() {
 #[test]
 fn since_filter_and_pinned_order() {
     let mut conn = setup_db();
-    let _ = create(&mut conn, &req("普通", &[]), "OWNER", "2026-01-02T00:00:00Z").expect("create");
+    let _ = create(
+        &mut conn,
+        &req("普通", &[]),
+        "OWNER",
+        "2026-01-02T00:00:00Z",
+    )
+    .expect("create");
     let mut pin_req = req("置顶", &[]);
     pin_req.pinned = true;
     let _ = create(&mut conn, &pin_req, "OWNER", "2026-01-01T00:00:00Z").expect("create");

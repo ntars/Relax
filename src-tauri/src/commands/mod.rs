@@ -1,25 +1,23 @@
+mod admin;
 mod announcements;
 mod auth;
 mod chat;
-mod login;
-mod news;
 mod files;
+mod news;
 mod photos;
 mod routines;
 mod schedules;
-mod sync;
-mod admin;
 mod status;
 
+pub use admin::*;
 pub use announcements::*;
 pub use auth::*;
 pub use chat::*;
 pub use files::*;
-pub use photos::*;
 pub use news::*;
+pub use photos::*;
 pub use routines::*;
 pub use schedules::*;
-pub use admin::*;
 pub use status::*;
 
 use serde::{Deserialize, Serialize};
@@ -29,15 +27,6 @@ use tauri::command;
 pub struct LoginRequest {
     pub username: String,
     pub password: String,
-}
-
-#[derive(Serialize)]
-pub struct ApiResponse<T> {
-    pub success: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub data: Option<T>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
 }
 
 #[command]

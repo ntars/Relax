@@ -1,14 +1,14 @@
 //! C3.5 验收：reminder job + occurrence_key 去重 + ack 窗口
 //! （手册验收标准 9 / 5.11 / 4.7）。真打 SQLite，不 mock。
 
-use rusqlite::Connection;
-use relax_server::migrate::migrate;
 use relax_server::jobs::reminder::{
-    DueReminder, ReminderError, ACK_WINDOW_MINUTES, HORIZON_DAYS, collect_due, due_at, emit,
-    emit_all, key, parse, within_ack_window,
+    collect_due, due_at, emit, emit_all, key, parse, within_ack_window, DueReminder, ReminderError,
+    ACK_WINDOW_MINUTES, HORIZON_DAYS,
 };
+use relax_server::migrate::migrate;
 use relax_server::modules::notifications::{ack, list_unacked};
-use relax_server::modules::schedules::{CreateScheduleRequest, create};
+use relax_server::modules::schedules::{create, CreateScheduleRequest};
+use rusqlite::Connection;
 
 fn setup_db() -> Connection {
     let mut conn = Connection::open_in_memory().expect("in-memory db");
@@ -62,7 +62,8 @@ fn emit_all_counts_dedupe() {
     let r1 = due("s1", "m1", occ);
     let r2 = due("s1", "m1", occ); // 重复
     let r3 = due("s1", "m2", occ); // 不同成员 → 不同 key
-    let (added, dup) = emit_all(&mut conn, &[r1, r2, r3], "2026-01-02T00:00:00Z").expect("emit_all");
+    let (added, dup) =
+        emit_all(&mut conn, &[r1, r2, r3], "2026-01-02T00:00:00Z").expect("emit_all");
     assert_eq!(added, 2); // m1 + m2
     assert_eq!(dup, 1); // 重复的 m1
     assert_eq!(list_unacked(&conn, "m1").expect("list").len(), 1);

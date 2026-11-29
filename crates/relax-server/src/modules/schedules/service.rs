@@ -4,12 +4,10 @@
 
 use chrono::{Datelike, Duration, NaiveDate, NaiveDateTime, NaiveTime};
 use relax_core::{lunar_to_solar, parse_rrule, RRule};
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{params, Connection, OptionalExtension};
 use uuid::Uuid;
 
-use super::{
-    CreateScheduleRequest, Occurrence, Schedule, ScheduleError, UpdateScheduleRequest,
-};
+use super::{CreateScheduleRequest, Occurrence, Schedule, ScheduleError, UpdateScheduleRequest};
 
 const SELECT_COLS: &str =
     "id, creator_id, title, description, starts_at, ends_at, all_day, rrule, kind, \
@@ -50,7 +48,10 @@ fn by_id(conn: &Connection, id: &str) -> Result<Option<Schedule>, ScheduleError>
 
 /// 校验请求字段（错误码 2001/2002）。
 fn validate(req: &CreateScheduleRequest) -> Result<(), ScheduleError> {
-    if req.title.trim().is_empty() || req.starts_at.trim().is_empty() || req.ends_at.trim().is_empty() {
+    if req.title.trim().is_empty()
+        || req.starts_at.trim().is_empty()
+        || req.ends_at.trim().is_empty()
+    {
         return Err(ScheduleError::MissingParam);
     }
     if req.title.chars().count() > 200 || req.kind.chars().count() > 50 {
@@ -143,8 +144,10 @@ pub fn create(
 
     let id = Uuid::new_v4().to_string();
     let now = chrono::Utc::now().to_rfc3339();
-    let members_json = serde_json::to_string(&req.members).map_err(|_| ScheduleError::InvalidParam)?;
-    let offsets_json = serde_json::to_string(&req.reminder_offsets).map_err(|_| ScheduleError::InvalidParam)?;
+    let members_json =
+        serde_json::to_string(&req.members).map_err(|_| ScheduleError::InvalidParam)?;
+    let offsets_json =
+        serde_json::to_string(&req.reminder_offsets).map_err(|_| ScheduleError::InvalidParam)?;
     let rrule = req.rrule.as_deref().filter(|s| !s.trim().is_empty());
     let desc = req.description.as_deref();
     conn.execute(
@@ -153,10 +156,22 @@ pub fn create(
          members_json, reminder_offsets_json, version, created_at, updated_at) \
          VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,1,?16,?16)",
         params![
-            id, actor_id, req.title, desc, req.starts_at, req.ends_at,
-            req.all_day as i64, rrule, req.kind, req.lunar as i64,
-            req.lunar_month, req.lunar_day, req.leap_month as i64,
-            members_json, offsets_json, now,
+            id,
+            actor_id,
+            req.title,
+            desc,
+            req.starts_at,
+            req.ends_at,
+            req.all_day as i64,
+            rrule,
+            req.kind,
+            req.lunar as i64,
+            req.lunar_month,
+            req.lunar_day,
+            req.leap_month as i64,
+            members_json,
+            offsets_json,
+            now,
         ],
     )
     .map_err(|_| ScheduleError::DbError)?;
@@ -165,7 +180,8 @@ pub fn create(
 
 /// 列出日程（可按成员过滤，简化为全表 + members_json 过滤）。
 pub fn list(conn: &Connection, member_id: Option<&str>) -> Result<Vec<Schedule>, ScheduleError> {
-    let sql = format!("SELECT {SELECT_COLS} FROM schedules WHERE deleted_at IS NULL ORDER BY starts_at");
+    let sql =
+        format!("SELECT {SELECT_COLS} FROM schedules WHERE deleted_at IS NULL ORDER BY starts_at");
     let mut stmt = conn.prepare(&sql).map_err(|_| ScheduleError::DbError)?;
     let rows = stmt
         .query_map([], row_to_schedule)
@@ -184,15 +200,15 @@ pub fn list(conn: &Connection, member_id: Option<&str>) -> Result<Vec<Schedule>,
 }
 
 /// 更新日程（version 乐观锁，LWW → 2004；冲突 → 4002）。
-pub fn update(
-    conn: &Connection,
-    req: &UpdateScheduleRequest,
-) -> Result<Schedule, ScheduleError> {
+pub fn update(conn: &Connection, req: &UpdateScheduleRequest) -> Result<Schedule, ScheduleError> {
     let cur = by_id(conn, &req.id)?.ok_or(ScheduleError::NotFound)?;
     if cur.version != req.version {
         return Err(ScheduleError::VersionConflict);
     }
-    if req.title.trim().is_empty() || req.starts_at.trim().is_empty() || req.ends_at.trim().is_empty() {
+    if req.title.trim().is_empty()
+        || req.starts_at.trim().is_empty()
+        || req.ends_at.trim().is_empty()
+    {
         return Err(ScheduleError::MissingParam);
     }
     parse_iso(&req.starts_at).ok_or(ScheduleError::InvalidParam)?;
@@ -202,10 +218,17 @@ pub fn update(
             parse_rrule(rr).map_err(|_| ScheduleError::InvalidParam)?;
         }
     }
-    detect_conflict(conn, &req.starts_at, &req.ends_at, &req.members, Some(&req.id))?;
+    detect_conflict(
+        conn,
+        &req.starts_at,
+        &req.ends_at,
+        &req.members,
+        Some(&req.id),
+    )?;
 
     let now = chrono::Utc::now().to_rfc3339();
-    let members_json = serde_json::to_string(&req.members).map_err(|_| ScheduleError::InvalidParam)?;
+    let members_json =
+        serde_json::to_string(&req.members).map_err(|_| ScheduleError::InvalidParam)?;
     let rrule = req.rrule.as_deref().filter(|s| !s.trim().is_empty());
     let desc = req.description.as_deref();
     conn.execute(
@@ -213,8 +236,17 @@ pub fn update(
          all_day=?6, rrule=?7, kind=?8, members_json=?9, version=version+1, updated_at=?10 \
          WHERE id=?1 AND version=?11 AND deleted_at IS NULL",
         params![
-            req.id, req.title, desc, req.starts_at, req.ends_at,
-            req.all_day as i64, rrule, req.kind, members_json, now, req.version,
+            req.id,
+            req.title,
+            desc,
+            req.starts_at,
+            req.ends_at,
+            req.all_day as i64,
+            rrule,
+            req.kind,
+            members_json,
+            now,
+            req.version,
         ],
     )
     .map_err(|_| ScheduleError::DbError)?;
@@ -300,7 +332,12 @@ pub fn occurrences(
 }
 
 /// 由日程 + 展开日期构造 occurrence（保持当天时分；全天用 00:00:00）。
-fn make_occurrence(s: &Schedule, date: NaiveDate, _from: NaiveDateTime, _to: NaiveDateTime) -> Occurrence {
+fn make_occurrence(
+    s: &Schedule,
+    date: NaiveDate,
+    _from: NaiveDateTime,
+    _to: NaiveDateTime,
+) -> Occurrence {
     let time = if s.all_day {
         NaiveTime::from_hms_opt(0, 0, 0).unwrap()
     } else {
@@ -310,7 +347,11 @@ fn make_occurrence(s: &Schedule, date: NaiveDate, _from: NaiveDateTime, _to: Nai
     };
     let start = date.and_time(time).and_utc().to_rfc3339();
     let end = parse_iso(&s.ends_at)
-        .map(|_| date.and_time(time + Duration::hours(1)).and_utc().to_rfc3339())
+        .map(|_| {
+            date.and_time(time + Duration::hours(1))
+                .and_utc()
+                .to_rfc3339()
+        })
         .unwrap_or_else(|| start.clone());
     Occurrence {
         schedule_id: s.id.clone(),

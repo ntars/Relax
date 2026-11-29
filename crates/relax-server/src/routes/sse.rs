@@ -1,5 +1,5 @@
-use axum::{Router, routing::get, Json};
-use serde::{Deserialize, Serialize};
+use axum::{routing::get, Router};
+use serde::Serialize;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 

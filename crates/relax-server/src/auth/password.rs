@@ -1,6 +1,8 @@
 //! argon2id 密码哈希（手册 6.2：m=64MiB, t=3, p=1；最少 10 位）。
 
-use argon2::password_hash::{rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
+use argon2::password_hash::{
+    rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString,
+};
 use argon2::{Algorithm, Argon2, Params, Version};
 
 use super::AuthError;

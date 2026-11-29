@@ -1,6 +1,6 @@
 //! 不透明会话 token（手册 6.2：32 字节 OsRng，DB 只存 sha256，refresh 轮换）。
 
-use rand::{RngCore, rngs::OsRng};
+use rand::{rngs::OsRng, RngCore};
 use sha2::{Digest, Sha256};
 
 /// 生成 32 字节不透明 token 的十六进制表示（64 字符）。

@@ -1,4 +1,4 @@
-use axum::{Router, routing::post, Json};
+use axum::{routing::post, Json, Router};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Deserialize)]
