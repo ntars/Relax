@@ -129,3 +129,64 @@ macOS 版本与芯片已实测记录于 §3：macOS 27.2.1（26B131），arm64�
 ```text
 SIGNED-BY: <name> 2026-11-28
 ```
+
+## 8. E3 人工手记（待真人逐项签字，模型不代填）
+
+> 按手册 8.3 / 20.0：E3 = 真机 / 真主机 / 断网 / 恢复演练手记，必须有真人与退码，无签字不算证据。
+> 下列检查单与卡片的方括号一律保持 `[ ]`，由执行人在真机完成后改为 `[x]` 并签名、填日期。
+> 自动化产物（E1/E2）见 `artefacts/RELEASE-EVIDENCE.md`；本段专记 E3。
+
+### 附录 C：家庭首次部署检查单（手册附录 C）
+
+```text
+[ ] Owner 账号已建，TOTP 已开，恢复码离线保存
+[ ] 每台设备单独 deviceId 绑定，无共享账号
+[ ] 角色分配：ADMIN/MEMBER/CHILD/GUEST 明确
+[ ] 邀请码一次性、有过期时间、用完即废
+[ ] 隧道只允许已绑定设备，无开放注册
+[ ] 证书 SAN 覆盖实际访问域名/IP，APK 内 CA 匹配
+[ ] 通知权限已授，精确闹钟已授权（或已知降级）
+[ ] 电池白名单已引导，重启手机后闹钟仍响
+[ ] 备份目的地已配，异地目录可选但缺口已记 degraded
+[ ] keystore 离线双备份完成
+[ ] 服务端 launchd 已 bootstrap：重启 Mac 后 launchctl print 有 pid，relax doctor 全绿
+[ ] 家人知道：不能外部分享、不能装 iOS、断网会待发送、被杀后 @消息不即时到
+```
+
+签字：__________ 日期：__________
+
+### 附录 D：备份恢复演练检查单（手册附录 D）
+
+```text
+[ ] 备份前 VACUUM INTO，不是直接复制 db 文件
+[ ] 备份报告 ok=true、complete=true（关异地则 complete=false 且 degraded 非空）
+[ ] manifest 的 db/files/config 三项 sha256 可重算一致
+[ ] 恢复到空目录而非覆盖生产目录
+[ ] restore --verify-only 先过，再真恢复
+[ ] 起 alt port，/health 的 schemaVersion/contractVersion 与备份时一致
+[ ] 抽查四项计数相等：消息数、文件数、日程数、相册数
+[ ] 抽查一条照片可下载且 sha256 一致
+[ ] 客户端改 base_url 指向 alt port，能登录并看到数据
+[ ] 演练记录已写入 artefacts/RELEASE-EVIDENCE.md（E3）
+```
+
+签字：__________ 日期：__________
+
+### 人工卡签字位（手册 9.9，auto=否）
+
+| 卡片 | 判据（手册 9.9） | 状态 | 签字 / 日期 |
+|---|---|---|---|
+| C0.1 | 六条版本/目标命令成功（装工具链需系统授权） | pending | ____ / ____ |
+| C0.10 | `SIGNED-BY` 一行（隧道/备份盘/签名人确认） | pending | ____ / ____ |
+| C2.8 | 三件事签字（真机登录/断网/通知） | pending | ____ / ____ |
+| C4.8 | README 打勾（六模块体验走查） | pending | ____ / ____ |
+| C5.8 | 附录 D 打勾（真删库→恢复演练） | pending | ____ / ____ |
+| C6.7 | 计时记录（干净环境全链路，不可原人顺手） | pending | ____ / ____ |
+| C7.2 | 记录留存（家人使用） | pending | ____ / ____ |
+| C7.3 | 记录留存（备份落地） | pending | ____ / ____ |
+| C7.6 | 记录留存（季度回归） | pending | ____ / ____ |
+
+## 9. 签名与状态
+
+- `RELEASE-EVIDENCE.md` 的 E3 段与本节同源；两处都保持 pending 直到真人签字。
+- 当前发布：`complete=false`、`signed=false`，need_e3 三项（v7a APK / release 签名 / 双版覆盖安装）未闭环。
