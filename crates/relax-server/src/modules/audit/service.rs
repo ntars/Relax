@@ -1,12 +1,19 @@
 //! 审计服务（C3.7）：写 audit_logs（脱敏）、按 since/actor/target 查询（OWNER）、
 //! 清理 180 天过期日志。日志不含密码、token、TOTP secret。
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{params, Connection, OptionalExtension};
 
 use super::{AuditEntry, AuditError, AuditRecord, AUDIT_RETENTION_DAYS};
 
 /// 脱敏键名（出现这些子串的 JSON 字段值会被替换为 ***；大小写不敏感）。
-const SECRET_KEYS: [&str; 6] = ["password", "token", "secret", "totp", "api_key", "private_key"];
+const SECRET_KEYS: [&str; 6] = [
+    "password",
+    "token",
+    "secret",
+    "totp",
+    "api_key",
+    "private_key",
+];
 
 /// 判断 JSON 键名是否命中敏感词。
 fn is_secret_key(key: &str) -> bool {
@@ -51,8 +58,15 @@ pub fn write(conn: &mut Connection, record: &AuditRecord) -> Result<i64, AuditEr
         "INSERT INTO audit_logs (actor_id, action, target_type, target_id, before_json, \
          after_json, device_id, ip, created_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
         params![
-            record.actor_id, record.action, record.target_type, record.target_id,
-            before, after, record.device_id, record.ip, record.created_at,
+            record.actor_id,
+            record.action,
+            record.target_type,
+            record.target_id,
+            before,
+            after,
+            record.device_id,
+            record.ip,
+            record.created_at,
         ],
     )
     .map_err(|_| AuditError::DbError)?;
@@ -72,7 +86,8 @@ pub fn query(
         return Err(AuditError::Forbidden);
     }
     let mut sql = "SELECT id, actor_id, action, target_type, target_id, before_json, \
-                   after_json, device_id, ip, created_at FROM audit_logs WHERE 1=1".to_string();
+                   after_json, device_id, ip, created_at FROM audit_logs WHERE 1=1"
+        .to_string();
     let mut args: Vec<String> = Vec::new();
     if let Some(s) = since {
         args.push(s.to_string());
@@ -84,7 +99,11 @@ pub fn query(
     }
     if let Some(t) = target {
         args.push(t.to_string());
-        sql.push_str(&format!(" AND (target_type = ?{} OR target_id = ?{})", args.len(), args.len()));
+        sql.push_str(&format!(
+            " AND (target_type = ?{} OR target_id = ?{})",
+            args.len(),
+            args.len()
+        ));
     }
     sql.push_str(" ORDER BY created_at DESC");
     let mut stmt = conn.prepare(&sql).map_err(|_| AuditError::DbError)?;
@@ -92,21 +111,31 @@ pub fn query(
     let rows = stmt
         .query_map(refs.as_slice(), |r| {
             Ok(AuditEntry {
-                id: r.get(0)?, actor_id: r.get(1)?, action: r.get(2)?,
-                target_type: r.get(3)?, target_id: r.get(4)?, before_json: r.get(5)?,
-                after_json: r.get(6)?, device_id: r.get(7)?, ip: r.get(8)?,
+                id: r.get(0)?,
+                actor_id: r.get(1)?,
+                action: r.get(2)?,
+                target_type: r.get(3)?,
+                target_id: r.get(4)?,
+                before_json: r.get(5)?,
+                after_json: r.get(6)?,
+                device_id: r.get(7)?,
+                ip: r.get(8)?,
                 created_at: r.get(9)?,
             })
         })
         .map_err(|_| AuditError::DbError)?;
-    rows.collect::<Result<Vec<_>, _>>().map_err(|_| AuditError::DbError)
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|_| AuditError::DbError)
 }
 
 /// 清理 180 天前日志（返回删除条数；OWNER 可一键清空通过 clear_all）。
 pub fn purge_expired(conn: &mut Connection, now_epoch: i64) -> Result<usize, AuditError> {
     let cutoff = crate::modules::files::epoch_to_rfc3339(now_epoch - AUDIT_RETENTION_DAYS * 86400);
-    conn.execute("DELETE FROM audit_logs WHERE created_at <= ?1", params![cutoff])
-        .map_err(|_| AuditError::DbError)
+    conn.execute(
+        "DELETE FROM audit_logs WHERE created_at <= ?1",
+        params![cutoff],
+    )
+    .map_err(|_| AuditError::DbError)
 }
 
 /// OWNER 一键清空日志（写审计语义由调用方决定此处仅清库）。
@@ -130,9 +159,15 @@ pub fn latest(conn: &Connection) -> Result<Option<AuditEntry>, AuditError> {
                after_json, device_id, ip, created_at FROM audit_logs ORDER BY id DESC LIMIT 1";
     conn.query_row(sql, [], |r| {
         Ok(AuditEntry {
-            id: r.get(0)?, actor_id: r.get(1)?, action: r.get(2)?,
-            target_type: r.get(3)?, target_id: r.get(4)?, before_json: r.get(5)?,
-            after_json: r.get(6)?, device_id: r.get(7)?, ip: r.get(8)?,
+            id: r.get(0)?,
+            actor_id: r.get(1)?,
+            action: r.get(2)?,
+            target_type: r.get(3)?,
+            target_id: r.get(4)?,
+            before_json: r.get(5)?,
+            after_json: r.get(6)?,
+            device_id: r.get(7)?,
+            ip: r.get(8)?,
             created_at: r.get(9)?,
         })
     })

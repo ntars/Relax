@@ -54,14 +54,23 @@ fn envelope_err(body: &Value) -> String {
 #[command]
 pub async fn routine_list() -> Result<Value, String> {
     let url = format!("{}/routines", base_url());
-    let resp = reqwest::get(&url).await.map_err(|_| "3001:服务端不可达".to_string())?;
-    let body: Value = resp.json().await.map_err(|_| "3003:响应解析失败".to_string())?;
+    let resp = reqwest::get(&url)
+        .await
+        .map_err(|_| "3001:服务端不可达".to_string())?;
+    let body: Value = resp
+        .json()
+        .await
+        .map_err(|_| "3003:响应解析失败".to_string())?;
     if !body.get("ok").and_then(Value::as_bool).unwrap_or(false) {
         return Err(envelope_err(&body));
     }
-    let raw = body.get("data").and_then(|d| d.get("items")).cloned().unwrap_or_else(|| json!([]));
-    let items: Vec<RoutineItem> = serde_json::from_value(raw)
-        .map_err(|_| "3003:作息结构不符".to_string())?;
+    let raw = body
+        .get("data")
+        .and_then(|d| d.get("items"))
+        .cloned()
+        .unwrap_or_else(|| json!([]));
+    let items: Vec<RoutineItem> =
+        serde_json::from_value(raw).map_err(|_| "3003:作息结构不符".to_string())?;
     let mut family = Vec::new();
     let mut personal = Vec::new();
     for it in items {
@@ -93,7 +102,10 @@ pub async fn routine_create(req: CreateRoutineReq) -> Result<Value, String> {
         .send()
         .await
         .map_err(|_| "3001:服务端不可达".to_string())?;
-    let value: Value = resp.json().await.map_err(|_| "3003:响应解析失败".to_string())?;
+    let value: Value = resp
+        .json()
+        .await
+        .map_err(|_| "3003:响应解析失败".to_string())?;
     if !value.get("ok").and_then(Value::as_bool).unwrap_or(false) {
         return Err(envelope_err(&value));
     }

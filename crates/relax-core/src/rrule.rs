@@ -59,7 +59,9 @@ pub fn parse_rrule(rule: &str) -> Result<RRule, RuleError> {
     let allowed = ["FREQ", "INTERVAL", "BYDAY", "BYMONTHDAY", "COUNT", "UNTIL"];
 
     for part in body.split(';') {
-        let (k, v) = part.split_once('=').ok_or_else(|| RuleError::InvalidRule(part.to_string()))?;
+        let (k, v) = part
+            .split_once('=')
+            .ok_or_else(|| RuleError::InvalidRule(part.to_string()))?;
         if !allowed.contains(&k) {
             return Err(RuleError::InvalidRule(format!("unknown key {k}")));
         }
@@ -74,19 +76,26 @@ pub fn parse_rrule(rule: &str) -> Result<RRule, RuleError> {
                 });
             }
             "INTERVAL" => {
-                interval = v.parse::<i64>().map_err(|_| RuleError::InvalidRule(format!("INTERVAL={v}")))?;
+                interval = v
+                    .parse::<i64>()
+                    .map_err(|_| RuleError::InvalidRule(format!("INTERVAL={v}")))?;
                 if interval < 1 {
                     return Err(RuleError::InvalidRule(format!("INTERVAL={v}")));
                 }
             }
             "BYDAY" => {
                 for tok in v.split(',') {
-                    byday.push(parse_weekday(tok).ok_or_else(|| RuleError::InvalidRule(format!("BYDAY={tok}")))?);
+                    byday.push(
+                        parse_weekday(tok)
+                            .ok_or_else(|| RuleError::InvalidRule(format!("BYDAY={tok}")))?,
+                    );
                 }
             }
             "BYMONTHDAY" => {
                 for tok in v.split(',') {
-                    let n = tok.parse::<u32>().map_err(|_| RuleError::InvalidRule(format!("BYMONTHDAY={tok}")))?;
+                    let n = tok
+                        .parse::<u32>()
+                        .map_err(|_| RuleError::InvalidRule(format!("BYMONTHDAY={tok}")))?;
                     if !(1..=31).contains(&n) {
                         return Err(RuleError::InvalidRule(format!("BYMONTHDAY={tok}")));
                     }
@@ -94,22 +103,33 @@ pub fn parse_rrule(rule: &str) -> Result<RRule, RuleError> {
                 }
             }
             "COUNT" => {
-                let n = v.parse::<u32>().map_err(|_| RuleError::InvalidRule(format!("COUNT={v}")))?;
+                let n = v
+                    .parse::<u32>()
+                    .map_err(|_| RuleError::InvalidRule(format!("COUNT={v}")))?;
                 if n < 1 {
                     return Err(RuleError::InvalidRule(format!("COUNT={v}")));
                 }
                 count = Some(n);
             }
             "UNTIL" => {
-                until = Some(NaiveDate::parse_from_str(v, "%Y%m%d")
-                    .or_else(|_| NaiveDate::parse_from_str(v, "%Y-%m-%d"))
-                    .map_err(|_| RuleError::InvalidRule(format!("UNTIL={v}")))?);
+                until = Some(
+                    NaiveDate::parse_from_str(v, "%Y%m%d")
+                        .or_else(|_| NaiveDate::parse_from_str(v, "%Y-%m-%d"))
+                        .map_err(|_| RuleError::InvalidRule(format!("UNTIL={v}")))?,
+                );
             }
             _ => unreachable!(),
         }
     }
     let freq = freq.ok_or_else(|| RuleError::InvalidRule("missing FREQ".to_string()))?;
-    Ok(RRule { freq, interval, byday, bymonthday, count, until })
+    Ok(RRule {
+        freq,
+        interval,
+        byday,
+        bymonthday,
+        count,
+        until,
+    })
 }
 
 impl RRule {
@@ -125,7 +145,12 @@ impl RRule {
     }
 
     /// 展开到 [from,to] 区间（含端点），受 cap 与 COUNT 双重上限。
-    pub fn expand(&self, from: NaiveDate, to: NaiveDate, cap: u32) -> Result<Vec<NaiveDate>, RuleError> {
+    pub fn expand(
+        &self,
+        from: NaiveDate,
+        to: NaiveDate,
+        cap: u32,
+    ) -> Result<Vec<NaiveDate>, RuleError> {
         let mut out = Vec::new();
         let limit = self.count.unwrap_or(u32::MAX).min(cap);
         if from > to {
@@ -145,12 +170,16 @@ impl RRule {
                             break;
                         }
                         if let Some(u) = self.until {
-                            if d > u { break; }
+                            if d > u {
+                                break;
+                            }
                         }
                         out.push(d);
                     }
                     step_count += 1;
-                    d = d.checked_add_signed(Duration::days(1)).ok_or(RuleError::ExceededLimit(cap))?;
+                    d = d
+                        .checked_add_signed(Duration::days(1))
+                        .ok_or(RuleError::ExceededLimit(cap))?;
                 }
             }
             Freq::Weekly => {
@@ -169,12 +198,14 @@ impl RRule {
                         }
                         any_in_range = true;
                         if let Some(u) = self.until {
-                            if day > u { continue; }
-                        }
-                        if out.len() >= limit as usize {
-                            if self.count.is_some() || out.len() >= cap as usize {
-                                break;
+                            if day > u {
+                                continue;
                             }
+                        }
+                        if out.len() >= limit as usize
+                            && (self.count.is_some() || out.len() >= cap as usize)
+                        {
+                            break;
                         }
                         out.push(day);
                         if out.len() >= limit as usize {
@@ -183,7 +214,13 @@ impl RRule {
                     }
                     // 无 BYDAY：取 anchor 当天（周起始）
                     if self.byday.is_empty() && week >= from && week <= to {
-                        if let Some(u) = self.until { if week <= u { out.push(week); } } else { out.push(week); }
+                        if let Some(u) = self.until {
+                            if week <= u {
+                                out.push(week);
+                            }
+                        } else {
+                            out.push(week);
+                        }
                     }
                     if out.len() >= limit as usize {
                         if self.count.is_none() && out.len() >= cap as usize && any_in_range {
@@ -194,7 +231,8 @@ impl RRule {
                     if week > to {
                         break;
                     }
-                    week = week.checked_add_signed(Duration::days(7 * self.interval))
+                    week = week
+                        .checked_add_signed(Duration::days(7 * self.interval))
                         .ok_or(RuleError::ExceededLimit(cap))?;
                 }
             }
@@ -211,23 +249,42 @@ impl RRule {
                         };
                         for md in days {
                             if let Some(d) = NaiveDate::from_ymd_opt(y, m, md) {
-                                if d < from { continue; }
-                                if d > to { continue; }
-                                if let Some(u) = self.until { if d > u { continue; } }
-                                if out.len() >= limit as usize { break; }
+                                if d < from {
+                                    continue;
+                                }
+                                if d > to {
+                                    continue;
+                                }
+                                if let Some(u) = self.until {
+                                    if d > u {
+                                        continue;
+                                    }
+                                }
+                                if out.len() >= limit as usize {
+                                    break;
+                                }
                                 out.push(d);
                             }
                         }
                     }
-                    if out.len() >= limit as usize { break; }
+                    if out.len() >= limit as usize {
+                        break;
+                    }
                     steps += 1;
                     // 推进月份
                     let (ny, nm) = if m == 12 { (y + 1, 1) } else { (y, m + 1) };
-                    y = ny; m = nm;
-                    if NaiveDate::from_ymd_opt(y, m, 1).map(|d| d > to).unwrap_or(true) && y > to.year() {
+                    y = ny;
+                    m = nm;
+                    if NaiveDate::from_ymd_opt(y, m, 1)
+                        .map(|d| d > to)
+                        .unwrap_or(true)
+                        && y > to.year()
+                    {
                         break;
                     }
-                    if y > 3000 { return Err(RuleError::ExceededLimit(cap)); }
+                    if y > 3000 {
+                        return Err(RuleError::ExceededLimit(cap));
+                    }
                 }
             }
             Freq::Yearly => {
@@ -238,15 +295,27 @@ impl RRule {
                         let target = NaiveDate::from_ymd_opt(y, from.month(), from.day());
                         if let Some(d) = target {
                             if d >= from && d <= to {
-                                if let Some(u) = self.until { if d <= u { out.push(d); } } else { out.push(d); }
+                                if let Some(u) = self.until {
+                                    if d <= u {
+                                        out.push(d);
+                                    }
+                                } else {
+                                    out.push(d);
+                                }
                             }
                         }
                     }
-                    if out.len() >= limit as usize { break; }
+                    if out.len() >= limit as usize {
+                        break;
+                    }
                     steps += 1;
                     y += 1;
-                    if y > to.year() { break; }
-                    if y > 3000 { return Err(RuleError::ExceededLimit(cap)); }
+                    if y > to.year() {
+                        break;
+                    }
+                    if y > 3000 {
+                        return Err(RuleError::ExceededLimit(cap));
+                    }
                 }
             }
         }
@@ -258,7 +327,12 @@ impl RRule {
 }
 
 /// 便捷入口：解析 + 展开。
-pub fn expand_rrule(rule: &str, from: NaiveDate, to: NaiveDate, cap: u32) -> Result<Vec<NaiveDate>, RuleError> {
+pub fn expand_rrule(
+    rule: &str,
+    from: NaiveDate,
+    to: NaiveDate,
+    cap: u32,
+) -> Result<Vec<NaiveDate>, RuleError> {
     parse_rrule(rule)?.expand(from, to, cap)
 }
 
@@ -320,7 +394,10 @@ mod tests {
     #[test]
     fn rrule_cap_exceeded() {
         let r = parse_rrule("FREQ=DAILY").unwrap();
-        assert!(matches!(r.expand(d("2024-01-01"), d("2024-12-31"), 10), Err(RuleError::ExceededLimit(10))));
+        assert!(matches!(
+            r.expand(d("2024-01-01"), d("2024-12-31"), 10),
+            Err(RuleError::ExceededLimit(10))
+        ));
     }
 
     #[test]

@@ -1,16 +1,16 @@
 //! Relax Client - 客户端逻辑
 
-pub mod store;
-pub mod api;
-pub mod sync;
-pub mod net;
-pub mod stream;
 pub mod alarms;
+pub mod api;
+pub mod net;
 pub mod photo;
+pub mod store;
+pub mod stream;
+pub mod sync;
 pub mod transfer;
 
-use thiserror::Error;
 use serde::{Deserialize, Serialize};
+use thiserror::Error;
 
 #[derive(Error, Debug)]
 pub enum NetError {
@@ -84,8 +84,8 @@ pub struct Report {
     pub reason: Option<String>,
 }
 
-pub use store::Store;
 pub use api::ApiClient;
+pub use store::Store;
 
 #[cfg(test)]
 mod tests {
@@ -97,7 +97,7 @@ mod tests {
             base_url: "http://localhost:3000".to_string(),
             session_token: None,
         };
-        
+
         assert_eq!(config.base_url, "http://localhost:3000");
     }
 }

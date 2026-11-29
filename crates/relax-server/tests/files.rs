@@ -3,12 +3,13 @@
 
 use std::fs;
 
-use relax_server::jobs::thumbnail::{ThumbOutcome, generate_thumb};
+use relax_server::jobs::thumbnail::{generate_thumb, ThumbOutcome};
 use relax_server::migrate::migrate;
 use relax_server::modules::files::{
-    FileError, InitUploadRequest, ThumbSize, DEFAULT_CHUNK_SIZE, abort_upload, complete_upload, delete_folder,
-    folder_is_empty, init_upload, list_files, list_recycle, permanent_delete_file, put_chunk,
-    read_for_download, received_chunks, rename_file, restore_file, sha256_hex, soft_delete_file,
+    abort_upload, complete_upload, delete_folder, folder_is_empty, init_upload, list_files,
+    list_recycle, permanent_delete_file, put_chunk, read_for_download, received_chunks,
+    rename_file, restore_file, sha256_hex, soft_delete_file, FileError, InitUploadRequest,
+    ThumbSize, DEFAULT_CHUNK_SIZE,
 };
 use rusqlite::Connection;
 
@@ -63,11 +64,31 @@ fn init_req(name: &str, size: i64, data: &[u8], source: &str) -> InitUploadReque
     }
 }
 
-fn upload_full(conn: &mut Connection, dir: &TempDir, name: &str, data: &[u8], source: &str) -> relax_server::modules::files::FileRecord {
-    let resp = init_upload(conn, "m1", &init_req(name, data.len() as i64, data, source), NOW).unwrap();
+fn upload_full(
+    conn: &mut Connection,
+    dir: &TempDir,
+    name: &str,
+    data: &[u8],
+    source: &str,
+) -> relax_server::modules::files::FileRecord {
+    let resp = init_upload(
+        conn,
+        "m1",
+        &init_req(name, data.len() as i64, data, source),
+        NOW,
+    )
+    .unwrap();
     let cs = resp.chunk_size as usize;
     for (i, part) in data.chunks(cs).enumerate() {
-        put_chunk(conn, &resp.upload_id, i as u32, part, &sha256_hex(part), dir.path()).unwrap();
+        put_chunk(
+            conn,
+            &resp.upload_id,
+            i as u32,
+            part,
+            &sha256_hex(part),
+            dir.path(),
+        )
+        .unwrap();
     }
     complete_upload(conn, &resp.upload_id, dir.path(), NOW).unwrap()
 }
@@ -91,17 +112,39 @@ fn resume_persists_received_chunks() {
     let mut conn = setup_db();
     let dir = TempDir::new("resume");
     let data = vec![1u8; DEFAULT_CHUNK_SIZE + 100]; // 跨 2 片
-    let resp = init_upload(&mut conn, "m1", &init_req("a.bin", data.len() as i64, &data, "nas"), NOW).unwrap();
+    let resp = init_upload(
+        &mut conn,
+        "m1",
+        &init_req("a.bin", data.len() as i64, &data, "nas"),
+        NOW,
+    )
+    .unwrap();
     let cs = resp.chunk_size as usize;
     let parts: Vec<&[u8]> = data.chunks(cs).collect();
     // 只传第 0 片
-    put_chunk(&mut conn, &resp.upload_id, 0, parts[0], &sha256_hex(parts[0]), dir.path()).unwrap();
+    put_chunk(
+        &mut conn,
+        &resp.upload_id,
+        0,
+        parts[0],
+        &sha256_hex(parts[0]),
+        dir.path(),
+    )
+    .unwrap();
     assert_eq!(received_chunks(&conn, &resp.upload_id).unwrap(), vec![0]);
     // complete 前缺片 → 3005
     let err = complete_upload(&mut conn, &resp.upload_id, dir.path(), NOW).unwrap_err();
     assert_eq!(err.code(), FileError::UploadInterrupted.code());
     // 补传第 1 片后续传
-    put_chunk(&mut conn, &resp.upload_id, 1, parts[1], &sha256_hex(parts[1]), dir.path()).unwrap();
+    put_chunk(
+        &mut conn,
+        &resp.upload_id,
+        1,
+        parts[1],
+        &sha256_hex(parts[1]),
+        dir.path(),
+    )
+    .unwrap();
     assert_eq!(received_chunks(&conn, &resp.upload_id).unwrap(), vec![0, 1]);
     let file = complete_upload(&mut conn, &resp.upload_id, dir.path(), NOW).unwrap();
     assert_eq!(file.sha256, sha256_hex(&data));
@@ -114,7 +157,10 @@ fn chunk_sha_mismatch_rejected() {
     let data = vec![2u8; 100];
     let resp = init_upload(&mut conn, "m1", &init_req("a.bin", 100, &data, "nas"), NOW).unwrap();
     let err = put_chunk(
-        &mut conn, &resp.upload_id, 0, &data,
+        &mut conn,
+        &resp.upload_id,
+        0,
+        &data,
         "0000000000000000000000000000000000000000000000000000000000000000",
         dir.path(),
     )
@@ -122,7 +168,15 @@ fn chunk_sha_mismatch_rejected() {
     assert_eq!(err.code(), FileError::ChunkShaMismatch.code());
     // 该片未被登记，可重传正确分片
     assert!(received_chunks(&conn, &resp.upload_id).unwrap().is_empty());
-    put_chunk(&mut conn, &resp.upload_id, 0, &data, &sha256_hex(&data), dir.path()).unwrap();
+    put_chunk(
+        &mut conn,
+        &resp.upload_id,
+        0,
+        &data,
+        &sha256_hex(&data),
+        dir.path(),
+    )
+    .unwrap();
     assert_eq!(received_chunks(&conn, &resp.upload_id).unwrap(), vec![0]);
 }
 
@@ -134,7 +188,15 @@ fn complete_rejects_wrong_declared_sha() {
     let mut req = init_req("a.bin", 100, &data, "nas");
     req.sha256 = sha256_hex(b"different"); // init 声明错误
     let resp = init_upload(&mut conn, "m1", &req, NOW).unwrap();
-    put_chunk(&mut conn, &resp.upload_id, 0, &data, &sha256_hex(&data), dir.path()).unwrap();
+    put_chunk(
+        &mut conn,
+        &resp.upload_id,
+        0,
+        &data,
+        &sha256_hex(&data),
+        dir.path(),
+    )
+    .unwrap();
     let err = complete_upload(&mut conn, &resp.upload_id, dir.path(), NOW).unwrap_err();
     assert_eq!(err.code(), FileError::ChunkShaMismatch.code());
 }
@@ -148,11 +210,27 @@ fn photo_dedupe_by_device_sha_captured() {
     req.device_id = Some("dev-1".to_string());
     req.captured_at = Some("2026-01-01T09:00:00Z".to_string());
     let r1 = init_upload(&mut conn, "m1", &req, NOW).unwrap();
-    put_chunk(&mut conn, &r1.upload_id, 0, &data, &sha256_hex(&data), dir.path()).unwrap();
+    put_chunk(
+        &mut conn,
+        &r1.upload_id,
+        0,
+        &data,
+        &sha256_hex(&data),
+        dir.path(),
+    )
+    .unwrap();
     let f1 = complete_upload(&mut conn, &r1.upload_id, dir.path(), NOW).unwrap();
     // 同 device+sha+captured 再传一次 → 复用同一 file
     let r2 = init_upload(&mut conn, "m1", &req, NOW).unwrap();
-    put_chunk(&mut conn, &r2.upload_id, 0, &data, &sha256_hex(&data), dir.path()).unwrap();
+    put_chunk(
+        &mut conn,
+        &r2.upload_id,
+        0,
+        &data,
+        &sha256_hex(&data),
+        dir.path(),
+    )
+    .unwrap();
     let f2 = complete_upload(&mut conn, &r2.upload_id, dir.path(), NOW).unwrap();
     assert_eq!(f1.id, f2.id);
     let all = list_files(&conn, None, Some("photo"), None).unwrap();
@@ -171,7 +249,9 @@ fn recycle_soft_delete_restore_purge() {
     assert_eq!(rec[0].id, file.id);
     // 二次删除 → 4001
     assert_eq!(
-        soft_delete_file(&mut conn, &file.id, NOW).unwrap_err().code(),
+        soft_delete_file(&mut conn, &file.id, NOW)
+            .unwrap_err()
+            .code(),
         FileError::AlreadyDeleted.code()
     );
     restore_file(&mut conn, &file.id).unwrap();
@@ -210,7 +290,9 @@ fn version_conflict_on_rename() {
     assert_eq!(updated.name, "new.txt");
     assert_eq!(updated.version, 2);
     assert_eq!(
-        rename_file(&mut conn, &file.id, 1, "stale.txt", None, NOW).unwrap_err().code(),
+        rename_file(&mut conn, &file.id, 1, "stale.txt", None, NOW)
+            .unwrap_err()
+            .code(),
         FileError::VersionConflict.code()
     );
 }
@@ -229,10 +311,21 @@ fn folder_not_empty_guard() {
     let mut req = init_req("a.bin", b"x".len() as i64, b"x", "nas");
     req.folder_id = Some("f1".to_string());
     let resp = init_upload(&mut conn, "m1", &req, NOW).unwrap();
-    put_chunk(&mut conn, &resp.upload_id, 0, b"x", &sha256_hex(b"x"), dir.path()).unwrap();
+    put_chunk(
+        &mut conn,
+        &resp.upload_id,
+        0,
+        b"x",
+        &sha256_hex(b"x"),
+        dir.path(),
+    )
+    .unwrap();
     complete_upload(&mut conn, &resp.upload_id, dir.path(), NOW).unwrap();
     assert!(!folder_is_empty(&conn, "f1").unwrap());
-    assert_eq!(delete_folder(&mut conn, "f1", NOW).unwrap_err().code(), FileError::FolderNotEmpty.code());
+    assert_eq!(
+        delete_folder(&mut conn, "f1", NOW).unwrap_err().code(),
+        FileError::FolderNotEmpty.code()
+    );
 }
 
 #[test]
@@ -242,20 +335,40 @@ fn thumbnail_degraded_for_non_image_not_blocking() {
     // 非图片：complete 成功，缩略图 cosmetic 降级，不阻塞
     let file = upload_full(&mut conn, &dir, "doc.txt", b"plain text", "nas");
     assert!(file.thumbnail_path.is_none());
-    assert_eq!(generate_thumb(&mut conn, &file, ThumbSize::S160, dir.path()), ThumbOutcome::DegradedCosmetic);
+    assert_eq!(
+        generate_thumb(&mut conn, &file, ThumbSize::S160, dir.path()),
+        ThumbOutcome::DegradedCosmetic
+    );
     // 合法 PNG 头：生成 160 档路径
     let png = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0];
     let img = upload_full(&mut conn, &dir, "pic.png", &png, "photo");
     let out = generate_thumb(&mut conn, &img, ThumbSize::S160, dir.path());
-    assert!(matches!(out, ThumbOutcome::Generated(_)), "png head should generate: {out:?}");
+    assert!(
+        matches!(out, ThumbOutcome::Generated(_)),
+        "png head should generate: {out:?}"
+    );
 }
 
 #[test]
 fn abort_cleans_upload() {
     let mut conn = setup_db();
     let dir = TempDir::new("abort");
-    let resp = init_upload(&mut conn, "m1", &init_req("a.bin", 100, &vec![0u8; 100], "nas"), NOW).unwrap();
-    put_chunk(&mut conn, &resp.upload_id, 0, &vec![0u8; 100], &sha256_hex(&vec![0u8; 100]), dir.path()).unwrap();
+    let resp = init_upload(
+        &mut conn,
+        "m1",
+        &init_req("a.bin", 100, &[0u8; 100], "nas"),
+        NOW,
+    )
+    .unwrap();
+    put_chunk(
+        &mut conn,
+        &resp.upload_id,
+        0,
+        &[0u8; 100],
+        &sha256_hex(&[0u8; 100]),
+        dir.path(),
+    )
+    .unwrap();
     abort_upload(&mut conn, &resp.upload_id, dir.path()).unwrap();
     assert!(received_chunks(&conn, &resp.upload_id).is_err());
     assert!(!dir.path().join("uploads").join(&resp.upload_id).exists());

@@ -4,13 +4,13 @@
 
 pub mod calendar;
 pub mod lunar;
-pub mod rrule;
 pub mod report;
+pub mod rrule;
 pub mod storage;
 
 // 新实现（C3.4）作为对外 API；旧 calendar/storage 保留兼容内部测试。
-pub use lunar::{LunarDate, LunarError, lunar_to_solar, solar_to_lunar};
-pub use rrule::{RRule, RuleError, expand_rrule, occurrence_key, parse_rrule};
+pub use lunar::{lunar_to_solar, solar_to_lunar, LunarDate, LunarError};
+pub use rrule::{expand_rrule, occurrence_key, parse_rrule, RRule, RuleError};
 pub use storage::{sanitize_display_name, storage_rel_path};
 
 #[cfg(test)]

@@ -60,8 +60,9 @@ pub fn lunar_solar_date(
     lunar_day: u32,
     leap_month: bool,
 ) -> Result<NaiveDate, BirthdayError> {
-    lunar_to_solar(year, lunar_month, lunar_day, leap_month)
-        .map_err(|e| BirthdayError::LunarOutOfRange(format!("{year} 农历 {lunar_month}/{lunar_day}: {e}")))
+    lunar_to_solar(year, lunar_month, lunar_day, leap_month).map_err(|e| {
+        BirthdayError::LunarOutOfRange(format!("{year} 农历 {lunar_month}/{lunar_day}: {e}"))
+    })
 }
 
 /// 公历生日：固定月日；2/29 遇平年回退到 2/28。
@@ -74,7 +75,9 @@ pub fn solar_date(year: i32, month: u32, day: u32) -> Result<NaiveDate, Birthday
         return NaiveDate::from_ymd_opt(year, 2, 28)
             .ok_or_else(|| BirthdayError::InvalidSolarDate(format!("{year}-02-29")));
     }
-    Err(BirthdayError::InvalidSolarDate(format!("{year}-{month}-{day}")))
+    Err(BirthdayError::InvalidSolarDate(format!(
+        "{year}-{month}-{day}"
+    )))
 }
 
 /// 提前 N 天：跨月/跨年/闰年都用 chrono 日期减法，不手写月份逻辑。
@@ -82,18 +85,34 @@ pub fn remind_before(solar: NaiveDate, days_before: i64) -> NaiveDate {
     solar - Duration::days(days_before)
 }
 
+/// 生日展开规格：年份闭区间 + 日期来源（农历/公历）+ 提前提醒天数。
+/// 封装成结构体使 `expand_birthday` 参数数 ≤ 7（手册 8.6 质量预算）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BirthdaySpec {
+    pub from_year: i32,
+    pub to_year: i32,
+    pub lunar: bool,
+    pub month: u32,
+    pub day: u32,
+    pub leap_month: bool,
+    pub days_before: i64,
+}
+
 /// 展开闭区间 [from_year, to_year] 内每年的生日实例（含提前提醒日期）。
 /// lunar=true 时按农历每年转公历（日期每年不同）；否则用固定公历月日。
 pub fn expand_birthday(
     kind: BirthdayKind,
-    from_year: i32,
-    to_year: i32,
-    lunar: bool,
-    month: u32,
-    day: u32,
-    leap_month: bool,
-    days_before: i64,
+    spec: BirthdaySpec,
 ) -> Result<Vec<BirthdayOccurrence>, BirthdayError> {
+    let BirthdaySpec {
+        from_year,
+        to_year,
+        lunar,
+        month,
+        day,
+        leap_month,
+        days_before,
+    } = spec;
     let mut out = Vec::new();
     for year in from_year..=to_year {
         let date = if lunar {
@@ -123,13 +142,15 @@ pub fn reminder_dates(
 ) -> Result<Vec<NaiveDate>, BirthdayError> {
     Ok(expand_birthday(
         BirthdayKind::Birthday,
-        from_year,
-        to_year,
-        lunar,
-        month,
-        day,
-        leap_month,
-        days_before,
+        BirthdaySpec {
+            from_year,
+            to_year,
+            lunar,
+            month,
+            day,
+            leap_month,
+            days_before,
+        },
     )?
     .into_iter()
     .map(|o| o.remind_date)

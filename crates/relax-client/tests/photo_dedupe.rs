@@ -42,9 +42,15 @@ fn dedupe_key_normalizes_timezone() -> Result<(), Box<dyn Error>> {
 #[test]
 fn rejects_invalid_candidate() {
     let bad = photo("u", "sha", "not-a-time", "dev");
-    assert!(matches!(dedupe_key(&bad), Err(PhotoError::InvalidCandidate(_))));
+    assert!(matches!(
+        dedupe_key(&bad),
+        Err(PhotoError::InvalidCandidate(_))
+    ));
     let empty_sha = photo("u", "", "2026-01-02T10:00:00Z", "dev");
-    assert!(matches!(dedupe_key(&empty_sha), Err(PhotoError::InvalidCandidate(_))));
+    assert!(matches!(
+        dedupe_key(&empty_sha),
+        Err(PhotoError::InvalidCandidate(_))
+    ));
 }
 
 #[test]
@@ -99,19 +105,39 @@ fn plan_is_incremental_across_scans() -> Result<(), Box<dyn Error>> {
 fn periodic_constraints_gate_on_wifi_and_charging() {
     let c = BackupConstraints::default();
     assert!(c.wifi_only && c.require_charging);
-    assert!(!constraints_satisfied(BackupMode::Periodic, &c, false, true), "计费网不备份");
-    assert!(!constraints_satisfied(BackupMode::Periodic, &c, true, false), "未充电不备份");
-    assert!(constraints_satisfied(BackupMode::Periodic, &c, true, true), "充电+非计费网才备份");
+    assert!(
+        !constraints_satisfied(BackupMode::Periodic, &c, false, true),
+        "计费网不备份"
+    );
+    assert!(
+        !constraints_satisfied(BackupMode::Periodic, &c, true, false),
+        "未充电不备份"
+    );
+    assert!(
+        constraints_satisfied(BackupMode::Periodic, &c, true, true),
+        "充电+非计费网才备份"
+    );
 }
 
 #[test]
 fn foreground_mode_ignores_constraints() {
     let c = BackupConstraints::default();
-    assert!(constraints_satisfied(BackupMode::Foreground, &c, false, false), "立即备份无视约束");
+    assert!(
+        constraints_satisfied(BackupMode::Foreground, &c, false, false),
+        "立即备份无视约束"
+    );
 }
 
 #[test]
 fn relaxed_constraints_allow_mobile_data() {
-    let c = BackupConstraints { wifi_only: false, require_charging: false };
-    assert!(constraints_satisfied(BackupMode::Periodic, &c, false, false));
+    let c = BackupConstraints {
+        wifi_only: false,
+        require_charging: false,
+    };
+    assert!(constraints_satisfied(
+        BackupMode::Periodic,
+        &c,
+        false,
+        false
+    ));
 }

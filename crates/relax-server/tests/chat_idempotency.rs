@@ -2,9 +2,9 @@
 //! 核心：同 opId 重放只落 1 行业务数据；同 opId 不同 payload→2005；
 //! 业务写与 applied_ops 同一事务；错误码对齐契约。
 
-use rusqlite::Connection;
 use relax_server::migrate::migrate;
-use relax_server::modules::chat::{ChatError, code, send_message, SendMessageRequest};
+use relax_server::modules::chat::{code, send_message, ChatError, SendMessageRequest};
+use rusqlite::Connection;
 
 fn setup_db() -> Connection {
     let mut conn = Connection::open_in_memory().expect("in-memory db");
@@ -74,9 +74,11 @@ fn applied_ops_and_message_share_one_transaction() {
     let err = send_message(&mut conn, &bad).expect_err("外键失败");
     assert_eq!(err, ChatError::DbError);
     let ops: i64 = conn
-        .query_row("SELECT COUNT(*) FROM applied_ops WHERE op_id = 'op-tx'", [], |r| {
-            r.get(0)
-        })
+        .query_row(
+            "SELECT COUNT(*) FROM applied_ops WHERE op_id = 'op-tx'",
+            [],
+            |r| r.get(0),
+        )
         .expect("count ops");
     assert_eq!(ops, 0, "业务写失败时 applied_ops 不得单独落库（S0 反制）");
     assert_eq!(count_messages(&conn), 0);

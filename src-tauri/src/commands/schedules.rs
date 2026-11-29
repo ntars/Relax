@@ -67,8 +67,13 @@ fn local_store() -> Result<Store, String> {
 #[command]
 pub async fn schedule_list() -> Result<Value, String> {
     let url = format!("{}/schedules", base_url());
-    let resp = reqwest::get(&url).await.map_err(|_| "3001:服务端不可达".to_string())?;
-    let body: Value = resp.json().await.map_err(|_| "3003:响应解析失败".to_string())?;
+    let resp = reqwest::get(&url)
+        .await
+        .map_err(|_| "3001:服务端不可达".to_string())?;
+    let body: Value = resp
+        .json()
+        .await
+        .map_err(|_| "3003:响应解析失败".to_string())?;
     if !body.get("ok").and_then(Value::as_bool).unwrap_or(true) {
         return Err(envelope_err(&body));
     }
@@ -77,8 +82,8 @@ pub async fn schedule_list() -> Result<Value, String> {
         .and_then(|d| d.get("items").or_else(|| d.get("schedules")))
         .cloned()
         .unwrap_or_else(|| json!([]));
-    let items: Vec<ScheduleOccurrence> = serde_json::from_value(raw)
-        .map_err(|_| "3003:日程结构不符".to_string())?;
+    let items: Vec<ScheduleOccurrence> =
+        serde_json::from_value(raw).map_err(|_| "3003:日程结构不符".to_string())?;
     Ok(json!({ "items": items }))
 }
 
@@ -101,7 +106,10 @@ pub async fn schedule_create(req: CreateScheduleReq) -> Result<Value, String> {
         .send()
         .await
         .map_err(|_| "3001:服务端不可达".to_string())?;
-    let value: Value = resp.json().await.map_err(|_| "3003:响应解析失败".to_string())?;
+    let value: Value = resp
+        .json()
+        .await
+        .map_err(|_| "3003:响应解析失败".to_string())?;
     if !value.get("ok").and_then(Value::as_bool).unwrap_or(true) {
         return Err(envelope_err(&value));
     }

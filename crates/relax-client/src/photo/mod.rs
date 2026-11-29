@@ -53,7 +53,10 @@ pub struct BackupConstraints {
 
 impl Default for BackupConstraints {
     fn default() -> Self {
-        Self { wifi_only: true, require_charging: true }
+        Self {
+            wifi_only: true,
+            require_charging: true,
+        }
     }
 }
 
@@ -70,7 +73,10 @@ pub enum BackupMode {
 /// 去重键：把 captured_at 规范到 UTC 秒，避免时区写法差异导致重复备份。
 /// 与数据库 UNIQUE(device_id, sha256, captured_at) 语义一致。
 pub fn dedupe_key(candidate: &PhotoCandidate) -> Result<String, PhotoError> {
-    if candidate.sha256.is_empty() || candidate.device_id.is_empty() || candidate.captured_at.is_empty() {
+    if candidate.sha256.is_empty()
+        || candidate.device_id.is_empty()
+        || candidate.captured_at.is_empty()
+    {
         return Err(PhotoError::InvalidCandidate(candidate.uri.clone()));
     }
     let normalized = normalize_time(&candidate.captured_at)
@@ -83,9 +89,11 @@ pub fn dedupe_key(candidate: &PhotoCandidate) -> Result<String, PhotoError> {
 
 /// RFC3339 → UTC 秒字符串（Z / 带偏移统一）。
 fn normalize_time(s: &str) -> Option<String> {
-    DateTime::parse_from_rfc3339(s)
-        .ok()
-        .map(|d| d.with_timezone(&Utc).format("%Y-%m-%dT%H:%M:%SZ").to_string())
+    DateTime::parse_from_rfc3339(s).ok().map(|d| {
+        d.with_timezone(&Utc)
+            .format("%Y-%m-%dT%H:%M:%SZ")
+            .to_string()
+    })
 }
 
 /// 判断是否满足 WorkManager 约束；前台服务模式忽略约束（用户主动触发）。
@@ -115,8 +123,7 @@ pub fn plan_backup(
     candidates: &[PhotoCandidate],
     backed_up: &[String],
 ) -> Result<Vec<PhotoCandidate>, PhotoError> {
-    let existing: std::collections::BTreeSet<&str> =
-        backed_up.iter().map(String::as_str).collect();
+    let existing: std::collections::BTreeSet<&str> = backed_up.iter().map(String::as_str).collect();
     let mut seen = std::collections::BTreeSet::new();
     let mut pending = Vec::new();
     for candidate in candidates {
@@ -130,6 +137,9 @@ pub fn plan_backup(
 }
 
 /// 计算一批候选去重后剩余数量（用于角标「待备份 N」）。
-pub fn pending_count(candidates: &[PhotoCandidate], backed_up: &[String]) -> Result<usize, PhotoError> {
+pub fn pending_count(
+    candidates: &[PhotoCandidate],
+    backed_up: &[String],
+) -> Result<usize, PhotoError> {
     Ok(plan_backup(candidates, backed_up)?.len())
 }

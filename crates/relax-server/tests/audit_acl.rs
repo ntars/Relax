@@ -2,6 +2,7 @@
 //! 能力判定只在服务端中间件做一次（contracts/capabilities.json）：
 //! - read_audit_log / clear_recycle_bin 只给 OWNER
 //! - audit::query 非 OWNER → Forbidden(1006)
+//!
 //! 客户端隐藏按钮只是体验，不是安全边界。
 
 use relax_server::auth::middleware::{allowed, capabilities_for, require};
@@ -62,7 +63,10 @@ fn recycle_bin_clear_is_owner_only() {
     assert!(!allowed("ADMIN", "clear_recycle_bin"));
     assert!(!allowed("MEMBER", "clear_recycle_bin"));
     assert!(require("OWNER", "clear_recycle_bin").is_ok());
-    assert_eq!(require("ADMIN", "clear_recycle_bin").unwrap_err().code(), 1006);
+    assert_eq!(
+        require("ADMIN", "clear_recycle_bin").unwrap_err().code(),
+        1006
+    );
 }
 
 #[test]
@@ -79,6 +83,10 @@ fn audit_service_uses_capability_matrix_consistently() {
     for role in ["OWNER", "ADMIN", "MEMBER", "CHILD", "GUEST"] {
         let svc_allows = audit_query(&setup_db(), role, None, None, None).is_ok();
         let cap_allows = allowed(role, "read_audit_log");
-        assert_eq!(svc_allows, cap_allows, "角色 {} 服务判定与能力矩阵不一致", role);
+        assert_eq!(
+            svc_allows, cap_allows,
+            "角色 {} 服务判定与能力矩阵不一致",
+            role
+        );
     }
 }

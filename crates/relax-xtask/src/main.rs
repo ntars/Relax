@@ -35,7 +35,9 @@ fn dispatch(args: &[String]) -> Exit {
         "security" => gates::run_security().outcome_code(),
         "supply-chain" => gates::run_supply_chain().outcome_code(),
         "perf" => {
-            let only = args.iter().position(|a| a == "--only")
+            let only = args
+                .iter()
+                .position(|a| a == "--only")
                 .and_then(|i| args.get(i + 1))
                 .map(|s| s.as_str());
             gates::run_perf(only).outcome_code()

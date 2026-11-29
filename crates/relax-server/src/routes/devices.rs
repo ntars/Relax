@@ -2,19 +2,19 @@
 //! 撤销授权统一走 middleware::can_revoke_device（本人或 revoke_devices 能力）。
 
 use axum::{
-    Extension, Json, Router,
     extract::Path,
     http::HeaderMap,
     routing::{delete, get},
+    Extension, Json, Router,
 };
 use chrono::Utc;
 use relax_contracts::Envelope;
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use crate::{
-    auth::{AuthError, middleware, store},
-    common::{AppError, envelope::ok_envelope, trace::TraceId},
+    auth::{middleware, store, AuthError},
+    common::{envelope::ok_envelope, trace::TraceId, AppError},
 };
 
 #[derive(Debug, Deserialize)]
@@ -25,7 +25,8 @@ pub struct BindDeviceRequest {
 }
 
 fn session_token(headers: &HeaderMap, trace: &TraceId) -> Result<String, AppError> {
-    middleware::bearer_token(headers).ok_or_else(|| middleware::to_app_error(AuthError::Unauthenticated, &trace.0))
+    middleware::bearer_token(headers)
+        .ok_or_else(|| middleware::to_app_error(AuthError::Unauthenticated, &trace.0))
 }
 
 async fn list(
@@ -34,7 +35,8 @@ async fn list(
 ) -> Result<Json<Envelope<Value>>, AppError> {
     let token = session_token(&headers, &trace)?;
     let conn = middleware::open_db().map_err(|e| middleware::to_app_error(e, &trace.0))?;
-    let principal = middleware::authenticate(&conn, &token).map_err(|e| middleware::to_app_error(e, &trace.0))?;
+    let principal = middleware::authenticate(&conn, &token)
+        .map_err(|e| middleware::to_app_error(e, &trace.0))?;
     let devices = store::list_devices(&conn, &principal.member_id)
         .map_err(|e| middleware::to_app_error(e, &trace.0))?;
     let data: Vec<Value> = devices
@@ -51,13 +53,20 @@ async fn bind(
 ) -> Result<Json<Envelope<Value>>, AppError> {
     let token = session_token(&headers, &trace)?;
     let conn = middleware::open_db().map_err(|e| middleware::to_app_error(e, &trace.0))?;
-    let principal = middleware::authenticate(&conn, &token).map_err(|e| middleware::to_app_error(e, &trace.0))?;
+    let principal = middleware::authenticate(&conn, &token)
+        .map_err(|e| middleware::to_app_error(e, &trace.0))?;
     if req.device_id.is_empty() {
         return Err(middleware::to_app_error(AuthError::MissingParam, &trace.0));
     }
     let now = Utc::now().to_rfc3339();
-    store::insert_device(&conn, &req.device_id, &principal.member_id, &req.device_label, &now)
-        .map_err(|e| middleware::to_app_error(e, &trace.0))?;
+    store::insert_device(
+        &conn,
+        &req.device_id,
+        &principal.member_id,
+        &req.device_label,
+        &now,
+    )
+    .map_err(|e| middleware::to_app_error(e, &trace.0))?;
     Ok(Json(ok_envelope(
         json!({ "id": req.device_id, "label": req.device_label }),
         &trace.0,
@@ -71,10 +80,13 @@ async fn revoke(
 ) -> Result<Json<Envelope<Value>>, AppError> {
     let token = session_token(&headers, &trace)?;
     let mut conn = middleware::open_db().map_err(|e| middleware::to_app_error(e, &trace.0))?;
-    let principal = middleware::authenticate(&conn, &token).map_err(|e| middleware::to_app_error(e, &trace.0))?;
-    middleware::can_revoke_device(&conn, &principal, &id).map_err(|e| middleware::to_app_error(e, &trace.0))?;
+    let principal = middleware::authenticate(&conn, &token)
+        .map_err(|e| middleware::to_app_error(e, &trace.0))?;
+    middleware::can_revoke_device(&conn, &principal, &id)
+        .map_err(|e| middleware::to_app_error(e, &trace.0))?;
     let now = Utc::now().to_rfc3339();
-    store::revoke_device(&mut conn, &id, &now).map_err(|e| middleware::to_app_error(e, &trace.0))?;
+    store::revoke_device(&mut conn, &id, &now)
+        .map_err(|e| middleware::to_app_error(e, &trace.0))?;
     Ok(Json(ok_envelope(json!({ "revoked": id }), &trace.0)))
 }
 

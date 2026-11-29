@@ -1,5 +1,4 @@
 mod commands;
-mod state;
 
 use tracing_subscriber::EnvFilter;
 
@@ -52,9 +51,4 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running relax application");
-}
-
-#[derive(Clone)]
-pub struct AppInfo {
-    pub version: String,
 }

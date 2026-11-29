@@ -22,7 +22,10 @@ fn setup() -> (Connection, service::Config) {
 fn contract_matrix() -> serde_json::Map<String, Value> {
     let v: Value = serde_json::from_str(include_str!("../../../contracts/capabilities.json"))
         .expect("契约 JSON");
-    v["capabilities"].as_object().expect("capabilities 对象").clone()
+    v["capabilities"]
+        .as_object()
+        .expect("capabilities 对象")
+        .clone()
 }
 
 fn make_invite(conn: &Connection, role: &str) -> String {
@@ -30,10 +33,23 @@ fn make_invite(conn: &Connection, role: &str) -> String {
     service::create_invite(conn, role, 1, &expires, "owner-1").expect("建邀请码")
 }
 
-fn enroll(conn: &mut Connection, cfg: &service::Config, role: &str, dev: &str) -> service::SessionPair {
+fn enroll(
+    conn: &mut Connection,
+    cfg: &service::Config,
+    role: &str,
+    dev: &str,
+) -> service::SessionPair {
     let code = make_invite(conn, role);
-    service::enroll(conn, cfg, &code, &format!("成员-{}", role), "long-password-ok", dev, "设备")
-        .expect("enroll")
+    service::enroll(
+        conn,
+        cfg,
+        &code,
+        &format!("成员-{}", role),
+        "long-password-ok",
+        dev,
+        "设备",
+    )
+    .expect("enroll")
 }
 
 #[test]
@@ -52,7 +68,9 @@ fn matrix_all_roles_all_capabilities_match_contract() {
             assert_eq!(
                 middleware::allowed(role, cap),
                 expected.contains(role),
-                "能力 {} 角色 {} 判定与契约不符", cap, role
+                "能力 {} 角色 {} 判定与契约不符",
+                cap,
+                role
             );
             checked += 1;
         }
@@ -67,8 +85,11 @@ fn capabilities_for_role_matches_contract() {
         let expected: HashSet<String> = matrix
             .iter()
             .filter(|(_, granted)| {
-                granted.as_array().expect("角色数组")
-                    .iter().any(|r| r.as_str() == Some(role))
+                granted
+                    .as_array()
+                    .expect("角色数组")
+                    .iter()
+                    .any(|r| r.as_str() == Some(role))
             })
             .map(|(cap, _)| cap.clone())
             .collect();
@@ -91,7 +112,11 @@ fn audit_and_config_only_owner() {
 fn forbidden_code_maps_403() {
     let err = middleware::require("MEMBER", "read_audit_log").expect_err("应越权");
     assert_eq!(err.code(), auth::code::FORBIDDEN);
-    assert_eq!(relax_contracts::error(err.code()).http, 403, "1006 契约 http 应为 403");
+    assert_eq!(
+        relax_contracts::error(err.code()).http,
+        403,
+        "1006 契约 http 应为 403"
+    );
     assert!(middleware::require("OWNER", "read_audit_log").is_ok());
 }
 

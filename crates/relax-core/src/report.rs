@@ -1,8 +1,9 @@
 //! 报告结构（C5.3 / C6.7，手册 3.5 / 备份恢复演练验收 4）：
 //! `ok/complete/degraded/counts/artifacts`，`finalize()` 强制诚实性硬规则：
-//! - level=integrity → complete=false（不靠人工自觉）
-//! - ok=false → complete=false
-//! - ok=true && complete=false 允许（UI/CLI 显示「已完成但有缺口」）
+//!   - level=integrity → complete=false（不靠人工自觉）
+//!   - ok=false → complete=false
+//!   - ok=true && complete=false 允许（UI/CLI 显示「已完成但有缺口」）
+//!
 //! 任何跳过/降级/未验证必须写进 degraded[]，catch 块只写日志不写 degraded 视为缺陷。
 
 use serde::{Deserialize, Serialize};
@@ -122,7 +123,9 @@ impl Report {
 
     /// 是否含 integrity 级降级。
     pub fn has_integrity_gap(&self) -> bool {
-        self.degraded.iter().any(|d| d.level == DegradedLevel::Integrity)
+        self.degraded
+            .iter()
+            .any(|d| d.level == DegradedLevel::Integrity)
     }
 }
 
@@ -191,7 +194,13 @@ mod tests {
         let mut r = Report::new("2026-11-25T14:00:00Z", "trace-1");
         r.degrade(Degraded::offsite_skipped());
         assert!(r.complete, "functional 降级不影响 complete");
-        r.degrade(Degraded::new("DB_CHECKSUM_MISMATCH", "校验失败", "数据可能损坏", "重跑备份", DegradedLevel::Integrity));
+        r.degrade(Degraded::new(
+            "DB_CHECKSUM_MISMATCH",
+            "校验失败",
+            "数据可能损坏",
+            "重跑备份",
+            DegradedLevel::Integrity,
+        ));
         finalize(&mut r);
         assert!(!r.complete, "integrity 级强制 complete=false");
     }
@@ -225,13 +234,21 @@ mod tests {
         let mut r = Report::new("t", "id");
         r.complete = false;
         let v = honesty_violations(&r);
-        assert!(v.iter().any(|s| s.contains("complete=false 但 degraded 为空")));
+        assert!(v
+            .iter()
+            .any(|s| s.contains("complete=false 但 degraded 为空")));
     }
 
     #[test]
     fn ok_true_complete_false_label_is_gap() {
         let mut r = Report::new("t", "id");
-        r.degrade(Degraded::new("THUMB_FAILED", "缩略图失败", "仅影响预览", "重生成", DegradedLevel::Cosmetic));
+        r.degrade(Degraded::new(
+            "THUMB_FAILED",
+            "缩略图失败",
+            "仅影响预览",
+            "重生成",
+            DegradedLevel::Cosmetic,
+        ));
         r.degrade(Degraded::new("X", "y", "z", "w", DegradedLevel::Integrity));
         let r = r.finalize("t2");
         assert_eq!(display_label(&r), "已完成但有缺口");

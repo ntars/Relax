@@ -6,7 +6,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use url::Url;
 
-use crate::modules::news::{NewsError, code};
+use crate::modules::news::{code, NewsError};
 
 /// 禁止的 IP 类别（SSRF 核心判定，纯函数可单测）。
 pub fn is_forbidden_ip(ip: IpAddr) -> bool {
@@ -62,12 +62,7 @@ fn is_ipv4_compat(v6: Ipv6Addr) -> bool {
 
 fn to_ipv4_mapped(v6: Ipv6Addr) -> Ipv4Addr {
     let s = v6.segments();
-    Ipv4Addr::new(
-        (s[6] >> 8) as u8,
-        s[6] as u8,
-        (s[7] >> 8) as u8,
-        s[7] as u8,
-    )
+    Ipv4Addr::new((s[6] >> 8) as u8, s[6] as u8, (s[7] >> 8) as u8, s[7] as u8)
 }
 
 /// URL 静态校验：scheme 必须 http/https；禁止 userinfo（防 credential 混淆）；

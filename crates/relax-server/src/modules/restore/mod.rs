@@ -4,6 +4,7 @@
 //! - 真恢复：解包到**空目录**（target 非空即拒绝），重算全部 sha256，任一不符退出码 7。
 //! - 四项计数：消息数 / 文件数 / 日程数 / 相册数，源库与恢复库必须相等。
 //! - manifest report.complete=false → 预览提示「有缺口」，不静默显示成功。
+//!
 //! IO（解包/重算哈希/打开 DB）由 bin/relax.rs 层做，本模块只接收采集结果做判定。
 
 use crate::jobs::backup::{BackupManifest, CONTRACT_VERSION, SCHEMA_VERSION};
@@ -27,7 +28,9 @@ impl RestoreError {
     /// 对应 CLI 退出码。
     pub fn exit_code(&self) -> u8 {
         match self {
-            RestoreError::TargetNotEmpty(_) | RestoreError::SchemaMismatch(..) | RestoreError::ContractMismatch(..) => 6,
+            RestoreError::TargetNotEmpty(_)
+            | RestoreError::SchemaMismatch(..)
+            | RestoreError::ContractMismatch(..) => 6,
             RestoreError::ChecksumMismatch(_) => 7,
         }
     }
@@ -44,7 +47,12 @@ pub struct EntityCounts {
 
 impl EntityCounts {
     pub fn new(messages: usize, files: usize, schedules: usize, albums: usize) -> Self {
-        Self { messages, files, schedules, albums }
+        Self {
+            messages,
+            files,
+            schedules,
+            albums,
+        }
     }
 
     /// 四项全等。
@@ -55,10 +63,18 @@ impl EntityCounts {
     /// 不一致的字段名（供报告/CLI 输出）。
     pub fn diff_fields(&self, other: &EntityCounts) -> Vec<&'static str> {
         let mut out = Vec::new();
-        if self.messages != other.messages { out.push("messages"); }
-        if self.files != other.files { out.push("files"); }
-        if self.schedules != other.schedules { out.push("schedules"); }
-        if self.albums != other.albums { out.push("albums"); }
+        if self.messages != other.messages {
+            out.push("messages");
+        }
+        if self.files != other.files {
+            out.push("files");
+        }
+        if self.schedules != other.schedules {
+            out.push("schedules");
+        }
+        if self.albums != other.albums {
+            out.push("albums");
+        }
         out
     }
 }
@@ -94,7 +110,10 @@ impl VerifyOutcome {
 /// 校验 schemaVersion / contractVersion（步⑥⑨），不写数据。
 pub fn verify_versions(manifest: &BackupManifest) -> Result<(), RestoreError> {
     if manifest.schema_version != SCHEMA_VERSION {
-        return Err(RestoreError::SchemaMismatch(manifest.schema_version, SCHEMA_VERSION));
+        return Err(RestoreError::SchemaMismatch(
+            manifest.schema_version,
+            SCHEMA_VERSION,
+        ));
     }
     if manifest.contract_version != CONTRACT_VERSION {
         return Err(RestoreError::ContractMismatch(
@@ -116,7 +135,10 @@ pub fn verify_only(
     let contract_ok = manifest.contract_version == CONTRACT_VERSION;
     let db_checksum_ok = manifest.db.sha256 == db_sha256;
     let files_checksum_ok = manifest.files.iter().all(|f| {
-        file_sha256.get(&f.rel_path).map(|h| h == &f.sha256).unwrap_or(false)
+        file_sha256
+            .get(&f.rel_path)
+            .map(|h| h == &f.sha256)
+            .unwrap_or(false)
     });
     VerifyOutcome {
         schema_ok,
@@ -156,16 +178,23 @@ pub fn preview(manifest: &BackupManifest) -> &'static str {
 }
 
 /// 抽查四项计数一致（步⑩）。不一致返回字段名列表。
-pub fn compare_counts(source: &EntityCounts, restored: &EntityCounts) -> Result<(), Vec<&'static str>> {
+pub fn compare_counts(
+    source: &EntityCounts,
+    restored: &EntityCounts,
+) -> Result<(), Vec<&'static str>> {
     let diff = source.diff_fields(restored);
-    if diff.is_empty() { Ok(()) } else { Err(diff) }
+    if diff.is_empty() {
+        Ok(())
+    } else {
+        Err(diff)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::jobs::backup::{BackupInput, FileEntry};
     use crate::jobs::backup::build_manifest;
+    use crate::jobs::backup::{BackupInput, FileEntry};
 
     fn manifest() -> BackupManifest {
         build_manifest(&BackupInput {
@@ -176,7 +205,11 @@ mod tests {
             db_path: "db.sqlite.backup".into(),
             db_sha256: "a".repeat(64),
             db_bytes: 100,
-            files: vec![FileEntry { rel_path: "f1".into(), sha256: "b".repeat(64), bytes: 10 }],
+            files: vec![FileEntry {
+                rel_path: "f1".into(),
+                sha256: "b".repeat(64),
+                bytes: 10,
+            }],
             offsite_configured: true,
             integrity_failed: false,
         })

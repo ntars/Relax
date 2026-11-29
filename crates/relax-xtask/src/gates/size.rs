@@ -54,12 +54,18 @@ pub fn check_size() -> GateResult {
     if problems.is_empty() {
         GateResult::pass("业务 .rs 文件满足质量预算")
     } else {
-        GateResult::fail(format!("check-size 命中 {} 处:\n  {}", problems.len(), problems.join("\n  ")))
+        GateResult::fail(format!(
+            "check-size 命中 {} 处:\n  {}",
+            problems.len(),
+            problems.join("\n  ")
+        ))
     }
 }
 
 fn collect_rs(dir: &Path, out: &mut Vec<PathBuf>) {
-    let Ok(entries) = fs::read_dir(dir) else { return };
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
     for entry in entries.filter_map(|e| e.ok()) {
         let path = entry.path();
         if path.is_dir() {
@@ -71,16 +77,31 @@ fn collect_rs(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 fn check_file(path: &Path, problems: &mut Vec<String>) {
-    let Ok(text) = fs::read_to_string(path) else { return };
-    let rel = path.strip_prefix(root()).unwrap_or(path).display().to_string();
+    let Ok(text) = fs::read_to_string(path) else {
+        return;
+    };
+    let rel = path
+        .strip_prefix(root())
+        .unwrap_or(path)
+        .display()
+        .to_string();
     let raw_lines: Vec<&str> = text.lines().collect();
     let stripped = super::scan::strip_strings(&text);
     let code_lines: Vec<&str> = stripped.lines().collect();
 
     let is_command = path.components().any(|c| c.as_os_str() == "commands");
-    let limit = if is_command { MAX_COMMAND_LINES } else { MAX_FILE_LINES };
+    let limit = if is_command {
+        MAX_COMMAND_LINES
+    } else {
+        MAX_FILE_LINES
+    };
     if raw_lines.len() > limit {
-        problems.push(format!("{}: {} 行 > {} 行上限", rel, raw_lines.len(), limit));
+        problems.push(format!(
+            "{}: {} 行 > {} 行上限",
+            rel,
+            raw_lines.len(),
+            limit
+        ));
     }
 
     let is_test_file = path.components().any(|c| c.as_os_str() == "tests");
@@ -130,8 +151,13 @@ fn find_test_modules(lines: &[&str]) -> Vec<(usize, usize)> {
             let mut j = i;
             while j < lines.len() {
                 for c in lines[j].chars() {
-                    if c == '{' { depth += 1; seen = true; }
-                    if c == '}' { depth -= 1; }
+                    if c == '{' {
+                        depth += 1;
+                        seen = true;
+                    }
+                    if c == '}' {
+                        depth -= 1;
+                    }
                 }
                 if seen && depth <= 0 {
                     ranges.push((start, j));
@@ -158,15 +184,33 @@ fn check_functions(lines: &[&str], rel: &str, problems: &mut Vec<String>) {
             let fn_start = i;
             let params = count_params(lines, i);
             if params > MAX_PARAMS {
-                problems.push(format!("{}:{}: 函数参数 {} > {}", rel, i + 1, params, MAX_PARAMS));
+                problems.push(format!(
+                    "{}:{}: 函数参数 {} > {}",
+                    rel,
+                    i + 1,
+                    params,
+                    MAX_PARAMS
+                ));
             }
             let (end, max_nest) = fn_body(lines, i);
             let len = end.saturating_sub(fn_start) + 1;
             if len > MAX_FN_LINES {
-                problems.push(format!("{}:{}: 函数 {} 行 > {}", rel, i + 1, len, MAX_FN_LINES));
+                problems.push(format!(
+                    "{}:{}: 函数 {} 行 > {}",
+                    rel,
+                    i + 1,
+                    len,
+                    MAX_FN_LINES
+                ));
             }
             if max_nest > MAX_NESTING {
-                problems.push(format!("{}:{}: 嵌套深度 {} > {}", rel, i + 1, max_nest, MAX_NESTING));
+                problems.push(format!(
+                    "{}:{}: 嵌套深度 {} > {}",
+                    rel,
+                    i + 1,
+                    max_nest,
+                    MAX_NESTING
+                ));
             }
             i = end;
         }
@@ -181,15 +225,25 @@ fn count_params(lines: &[&str], start: usize) -> usize {
         sig.push_str(line.trim());
         sig.push(' ');
         for c in line.chars() {
-            if c == '(' { depth += 1; }
-            if c == ')' { depth -= 1; }
+            if c == '(' {
+                depth += 1;
+            }
+            if c == ')' {
+                depth -= 1;
+            }
         }
-        if depth <= 0 && sig.contains(')') { break; }
+        if depth <= 0 && sig.contains(')') {
+            break;
+        }
     }
     let Some(open) = sig.find('(') else { return 0 };
-    let Some(close) = sig[open + 1..].find(')') else { return 0 };
+    let Some(close) = sig[open + 1..].find(')') else {
+        return 0;
+    };
     let inner = &sig[open + 1..open + 1 + close];
-    if inner.trim().is_empty() { return 0; }
+    if inner.trim().is_empty() {
+        return 0;
+    }
     let mut depth = 0i32;
     let mut count = 1;
     for c in inner.chars() {
@@ -214,11 +268,18 @@ fn fn_body(lines: &[&str], start: usize) -> (usize, usize) {
         for c in lines[i].chars() {
             if c == '{' {
                 depth += 1;
-                if !seen { base = depth; seen = true; }
+                if !seen {
+                    base = depth;
+                    seen = true;
+                }
                 let nest = (depth - base).max(0) as usize;
-                if nest > max_nest { max_nest = nest; }
+                if nest > max_nest {
+                    max_nest = nest;
+                }
             }
-            if c == '}' { depth -= 1; }
+            if c == '}' {
+                depth -= 1;
+            }
         }
         if seen && depth <= 0 && i > start {
             return (i, max_nest);
@@ -245,7 +306,12 @@ mod tests {
 
     #[test]
     fn brace_nesting_ignores_string_indentation() {
-        let lines = ["pub fn f() {", "    let s = \"       \";", "    if x { g(); }", "}"];
+        let lines = [
+            "pub fn f() {",
+            "    let s = \"       \";",
+            "    if x { g(); }",
+            "}",
+        ];
         let (_, nest) = fn_body(&lines, 0);
         assert_eq!(nest, 1);
     }

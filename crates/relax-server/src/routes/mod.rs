@@ -13,13 +13,13 @@ pub mod schedules;
 pub mod sse;
 pub mod sync;
 
-use axum::{extract::Extension, Json, Router, routing::get};
-use relax_contracts::Envelope;
-use serde_json::{json, Value};
 use crate::{
     common::{envelope::ok_envelope, trace::TraceId},
     state::AppState,
 };
+use axum::{extract::Extension, routing::get, Json, Router};
+use relax_contracts::Envelope;
+use serde_json::{json, Value};
 
 pub fn router(state: AppState) -> Router {
     let api_router = Router::new()
@@ -38,10 +38,8 @@ pub fn router(state: AppState) -> Router {
         .nest("/photos", photos::router())
         .nest("/routines", routines::router())
         .nest("/schedules", schedules::router());
-    
-    Router::new()
-        .with_state(state)
-        .nest("/api/v1", api_router)
+
+    Router::new().with_state(state).nest("/api/v1", api_router)
 }
 
 async fn health(Extension(trace): Extension<TraceId>) -> Json<Envelope<Value>> {

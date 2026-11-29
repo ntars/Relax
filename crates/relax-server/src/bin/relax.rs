@@ -2,7 +2,7 @@
 //! 子命令：gen-cert / migrate / doctor / serve。参数错误 exit 2，缺依赖 exit 5，构建/迁移失败 exit 6。
 
 use relax_server::cert;
-use relax_server::migrate::{migrate, MigrateError};
+use relax_server::migrate::migrate;
 use relax_server::modules::restore::{self as restore_mod, RestoreError};
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -160,10 +160,16 @@ fn cmd_doctor(args: &[String]) -> u8 {
     let report = run_doctor(&input);
     let json_mode = has_flag(args, "--json");
     if json_mode {
-        println!("{}", serde_json::to_string_pretty(&report).unwrap_or_else(|_| "{}".into()));
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&report).unwrap_or_else(|_| "{}".into())
+        );
     } else {
-        println!("relax doctor：{}（{} 项检查）",
-            if report.ok { "全绿" } else { "存在红项" }, report.checks.len());
+        println!(
+            "relax doctor：{}（{} 项检查）",
+            if report.ok { "全绿" } else { "存在红项" },
+            report.checks.len()
+        );
         for c in &report.checks {
             let mark = match c.status {
                 relax_server::doctor::CheckStatus::Ok => "✓",
@@ -241,7 +247,11 @@ fn cmd_backup(args: &[String]) -> u8 {
         eprintln!("提示：未配置异地目录，报告将记 degraded(OFFSITE_SKIPPED / functional)");
     }
     // 真备份需 DB/文件 IO；此处输出目标目录与报告结构说明，具体快照由备份脚本生成。
-    println!("backup：目标目录 {}，异地副本={}", out.display(), if offsite { "启用" } else { "跳过" });
+    println!(
+        "backup：目标目录 {}，异地副本={}",
+        out.display(),
+        if offsite { "启用" } else { "跳过" }
+    );
     0
 }
 
@@ -286,9 +296,15 @@ fn cmd_restore(args: &[String]) -> u8 {
     // verify-only：报告展示文案，不写任何数据。
     if verify_only {
         println!("verify-only：{}", restore_mod::preview(&manifest));
-        println!("  schemaVersion={} contractVersion={}", manifest.schema_version, manifest.contract_version);
+        println!(
+            "  schemaVersion={} contractVersion={}",
+            manifest.schema_version, manifest.contract_version
+        );
         if !manifest.report.complete {
-            println!("  报告有缺口（complete=false），degraded={} 项", manifest.report.degraded.len());
+            println!(
+                "  报告有缺口（complete=false），degraded={} 项",
+                manifest.report.degraded.len()
+            );
         }
         return 0;
     }
@@ -302,7 +318,11 @@ fn cmd_restore(args: &[String]) -> u8 {
         eprintln!("{}", e);
         return e.exit_code();
     }
-    println!("restore：解包 {} 到空目录 {}（实际文件复制由恢复脚本执行）", manifest_path.display(), target.display());
+    println!(
+        "restore：解包 {} 到空目录 {}（实际文件复制由恢复脚本执行）",
+        manifest_path.display(),
+        target.display()
+    );
     println!("  预览：{}", restore_mod::preview(&manifest));
     0
 }

@@ -5,6 +5,7 @@
 //! - 任何跳过/降级写 Report.degraded[]（异地未配置 → OFFSITE_SKIPPED functional）
 //! - level=integrity → finalize() 强制 complete=false（诚实性硬规则）
 //! - 不备份私钥/TOTP secret/会话 token；配置只记「存在」不记值。
+//!
 //! 实际 IO（VACUUM INTO / 文件复制）由 CLI 层做，本模块负责清单与报告的纯函数。
 
 use relax_core::report::{Degraded, DegradedLevel, Report};
@@ -176,7 +177,11 @@ mod tests {
     #[test]
     fn offsite_skipped_is_functional_degraded_but_complete() {
         let m = build_manifest(&input(false, false));
-        assert!(m.report.degraded.iter().any(|d| d.code == "OFFSITE_SKIPPED"));
+        assert!(m
+            .report
+            .degraded
+            .iter()
+            .any(|d| d.code == "OFFSITE_SKIPPED"));
         assert!(m.report.complete, "functional 降级 complete 仍可为 true");
         assert_eq!(preview_status(&m), "成功");
     }

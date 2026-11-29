@@ -38,9 +38,17 @@ fn manifest_version_and_contract_fields() {
 #[test]
 fn offsite_not_configured_is_functional_degraded() {
     let m = build_manifest(&input(false, false));
-    let offsite: Vec<_> = m.report.degraded.iter().filter(|d| d.code == "OFFSITE_SKIPPED").collect();
+    let offsite: Vec<_> = m
+        .report
+        .degraded
+        .iter()
+        .filter(|d| d.code == "OFFSITE_SKIPPED")
+        .collect();
     assert_eq!(offsite.len(), 1);
-    assert_eq!(offsite[0].level, relax_core::report::DegradedLevel::Functional);
+    assert_eq!(
+        offsite[0].level,
+        relax_core::report::DegradedLevel::Functional
+    );
     assert!(offsite[0].reason.contains("异地"), "reason 非空可追溯");
     assert!(offsite[0].remedy.contains("offsiteDir"), "给出补救办法");
     assert!(m.report.complete, "functional 降级 complete 仍可为 true");
@@ -70,8 +78,16 @@ fn functional_degraded_still_shows_success_but_traceable() {
 fn report_counts_reflect_files_and_db() {
     let mut inp = input(true, false);
     inp.files = vec![
-        relax_server::jobs::backup::FileEntry { rel_path: "a".into(), sha256: "b".repeat(64), bytes: 100 },
-        relax_server::jobs::backup::FileEntry { rel_path: "c".into(), sha256: "d".repeat(64), bytes: 250 },
+        relax_server::jobs::backup::FileEntry {
+            rel_path: "a".into(),
+            sha256: "b".repeat(64),
+            bytes: 100,
+        },
+        relax_server::jobs::backup::FileEntry {
+            rel_path: "c".into(),
+            sha256: "d".repeat(64),
+            bytes: 250,
+        },
     ];
     let report = build_report(&inp);
     assert_eq!(report.counts.files, 2);
@@ -86,7 +102,10 @@ fn config_is_redacted() {
     assert!(cfg.keys.contains(&"totpSecret".to_string()));
     assert!(cfg.keys.contains(&"sessionToken".to_string()));
     // 只记录键名，不含值。
-    assert!(cfg.keys.iter().all(|k| !k.contains('=') && !k.contains(':')));
+    assert!(cfg
+        .keys
+        .iter()
+        .all(|k| !k.contains('=') && !k.contains(':')));
 }
 
 #[test]
@@ -94,12 +113,31 @@ fn manifest_json_uses_camelcase_keys() {
     // 手册 3.9 / backup-manifest.schema.json 要求 camelCase 字段名。
     let m = build_manifest(&input(true, false));
     let v: serde_json::Value = serde_json::to_value(&m).expect("value");
-    for key in ["manifestVersion", "contractVersion", "schemaVersion", "serverVersion", "createdAt", "db", "files", "config", "report"] {
+    for key in [
+        "manifestVersion",
+        "contractVersion",
+        "schemaVersion",
+        "serverVersion",
+        "createdAt",
+        "db",
+        "files",
+        "config",
+        "report",
+    ] {
         assert!(v.get(key).is_some(), "manifest 缺少 camelCase 字段 {}", key);
     }
     assert!(v.get("manifest_version").is_none(), "不应出现 snake_case");
     let report = &v["report"];
-    for key in ["ok", "complete", "degraded", "counts", "artifacts", "startedAt", "finishedAt", "traceId"] {
+    for key in [
+        "ok",
+        "complete",
+        "degraded",
+        "counts",
+        "artifacts",
+        "startedAt",
+        "finishedAt",
+        "traceId",
+    ] {
         assert!(report.get(key).is_some(), "report 缺少字段 {}", key);
     }
 }

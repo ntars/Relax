@@ -9,10 +9,7 @@ use axum::{
     Router,
 };
 
-use crate::{
-    common::trace::trace_id_from_headers,
-    state::AppState,
-};
+use crate::{common::trace::trace_id_from_headers, state::AppState};
 
 /// 组装完整路由：注入 trace 层（提取/生成 traceId，写入扩展与响应头）。
 pub fn app(state: AppState) -> Router {

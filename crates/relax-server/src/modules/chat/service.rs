@@ -3,7 +3,7 @@
 //! 命中 op_id 时比较请求指纹，相同返回原结果、不同返回 2005。
 
 use chrono::{DateTime, Duration, Utc};
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{params, Connection, OptionalExtension};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 

@@ -4,6 +4,7 @@
 //! - 每片 X-Chunk-Sha256 头用 sha256 计算；complete 由服务端重算整文件 sha256（不信任客户端声明）。
 //! - 下载：支持 Range 断点续传（已下字节数 → 下一段 bytes=start-end）。
 //! - 回收站：软删除 30 天后过期（手册 4.7 recycle.retentionDays=30）。
+//!
 //! 全部纯函数/内存结构，无 IO，便于离线单测。
 
 use sha2::{Digest, Sha256};
@@ -155,7 +156,10 @@ impl DownloadResume {
         if total_size < 0 || downloaded < 0 || downloaded > total_size {
             return Err(TransferError::InvalidParam);
         }
-        Ok(Self { total_size, downloaded })
+        Ok(Self {
+            total_size,
+            downloaded,
+        })
     }
 
     /// 下一段 Range：返回 (start, end)；已完成返回 None。

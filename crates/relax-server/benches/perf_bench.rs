@@ -19,8 +19,10 @@ fn setup() -> (Connection, Vec<SendMessageRequest>) {
     migrate::migrate(&mut conn).expect("迁移");
     conn.execute(
         "INSERT INTO members (id,name,role,password_hash,created_at,updated_at) \
-         VALUES ('m1','A','OWNER','x','2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')", [],
-    ).unwrap();
+         VALUES ('m1','A','OWNER','x','2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')",
+        [],
+    )
+    .unwrap();
     // 造 5 万行消息：单事务批量插入，模拟生产同规模 DB（预算测量条件）。
     let now = "2026-01-01T00:00:00Z";
     let tx = conn.transaction().unwrap();
@@ -30,7 +32,8 @@ fn setup() -> (Connection, Vec<SendMessageRequest>) {
              VALUES (?1,'family','m1','text','bench message','2026-01-01T00:00:00Z',1,?2,?2)",
         ).unwrap();
         for i in 0..50_000 {
-            stmt.execute([&format!("seed-{i}") as &dyn rusqlite::ToSql, &now]).unwrap();
+            stmt.execute([&format!("seed-{i}") as &dyn rusqlite::ToSql, &now])
+                .unwrap();
         }
     }
     tx.commit().unwrap();

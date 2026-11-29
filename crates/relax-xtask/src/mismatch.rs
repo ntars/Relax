@@ -35,7 +35,10 @@ fn in_range(ver: SemVer, min: SemVer, max: SemVer) -> bool {
 }
 
 fn load_json(name: &str) -> Option<Value> {
-    fs::read_to_string(root().join("contracts").join(name)).ok()?.parse().ok()
+    fs::read_to_string(root().join("contracts").join(name))
+        .ok()?
+        .parse()
+        .ok()
 }
 
 fn contract_range() -> Option<(SemVer, SemVer)> {
@@ -50,7 +53,8 @@ fn check_3003_path() -> Result<String, String> {
     let errors = load_json("error-codes.json")
         .and_then(|v| v.get("errors").and_then(|e| e.as_array()).cloned())
         .ok_or_else(|| "error-codes.json 不可读".to_string())?;
-    let m = errors.iter()
+    let m = errors
+        .iter()
         .find(|i| i.get("code").and_then(|c| c.as_u64()) == Some(3003))
         .ok_or_else(|| "错误码缺 3003 CONTRACT_MISMATCH".to_string())?;
     if m.get("name").and_then(|n| n.as_str()) != Some("CONTRACT_MISMATCH") {
@@ -78,9 +82,15 @@ pub fn run_mismatch_drill() -> GateResult {
     // 场景 1：旧 APK（契约低）遇新服务端 → 不在范围 → 3003 停业务。
     let old_apk = parse_version("0.9.0").unwrap();
     // 场景 2：双版本并存——当前版 1.0.0 与同 MINOR 内的 1.1.0 同服可连。
-    let current = contract_range().and_then(|_| load_json("contract-version.json"))
-        .and_then(|v| v.get("version").and_then(|s| s.as_str()).map(str::to_string))
-        .and_then(|s| parse_version(&s)).unwrap_or((1, 0, 0));
+    let current = contract_range()
+        .and_then(|_| load_json("contract-version.json"))
+        .and_then(|v| {
+            v.get("version")
+                .and_then(|s| s.as_str())
+                .map(str::to_string)
+        })
+        .and_then(|s| parse_version(&s))
+        .unwrap_or((1, 0, 0));
     let next_minor = (current.0, current.1 + 1, 0);
     // 场景 3：契约回退/越界——major 跳跃 2.0.0 与上限外 1.256.0 → 3003。
     let major_jump = (max.0 + 1, 0, 0);
@@ -89,12 +99,36 @@ pub fn run_mismatch_drill() -> GateResult {
     let at_max = max;
 
     let scenarios: [(&str, bool, &str); 6] = [
-        ("旧 APK 0.9.0 遇新服务端", !in_range(old_apk, min, max), "判不兼容→客户端 3003 停业务"),
-        ("双版本并存 当前版可连", in_range(current, min, max), "当前契约版在兼容范围"),
-        ("双版本并存 下一 MINOR 可连", in_range(next_minor, min, max), "1.x 内新旧 APK 并存"),
-        ("major 跳跃 2.0.0 拒绝", !in_range(major_jump, min, max), "越界→3003，契约不降级"),
-        ("上限外 1.256.0 拒绝", !in_range(above_max, min, max), "超 maxSupportedVersion→3003"),
-        ("上限边界 max 可连", in_range(at_max, min, max), "max 闭区间兼容"),
+        (
+            "旧 APK 0.9.0 遇新服务端",
+            !in_range(old_apk, min, max),
+            "判不兼容→客户端 3003 停业务",
+        ),
+        (
+            "双版本并存 当前版可连",
+            in_range(current, min, max),
+            "当前契约版在兼容范围",
+        ),
+        (
+            "双版本并存 下一 MINOR 可连",
+            in_range(next_minor, min, max),
+            "1.x 内新旧 APK 并存",
+        ),
+        (
+            "major 跳跃 2.0.0 拒绝",
+            !in_range(major_jump, min, max),
+            "越界→3003，契约不降级",
+        ),
+        (
+            "上限外 1.256.0 拒绝",
+            !in_range(above_max, min, max),
+            "超 maxSupportedVersion→3003",
+        ),
+        (
+            "上限边界 max 可连",
+            in_range(at_max, min, max),
+            "max 闭区间兼容",
+        ),
     ];
 
     let mut failures = Vec::new();
@@ -117,7 +151,11 @@ pub fn run_mismatch_drill() -> GateResult {
             path_detail, min, max
         ))
     } else {
-        GateResult::fail(format!("契约升版演练失败 {} 项: {}", failures.len(), failures.join("; ")))
+        GateResult::fail(format!(
+            "契约升版演练失败 {} 项: {}",
+            failures.len(),
+            failures.join("; ")
+        ))
     }
 }
 

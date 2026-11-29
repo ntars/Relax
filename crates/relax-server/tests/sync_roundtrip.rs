@@ -1,11 +1,9 @@
 //! C1.5 验收：同步 push/pull 往返（手册 5.5 / 7.2 / 3.6 / 17.2）。
 //! 核心：opId 幂等、2004 冲突、cursor 分页、3004 过期、错误码对齐契约。
 
-use rusqlite::Connection;
 use relax_server::migrate::migrate;
-use relax_server::modules::sync::{
-    Change, PullResult, PushOp, SyncError, code, pull, push,
-};
+use relax_server::modules::sync::{code, pull, push, Change, PullResult, PushOp, SyncError};
+use rusqlite::Connection;
 
 fn setup_db() -> Connection {
     let mut conn = Connection::open_in_memory().expect("in-memory db");
@@ -45,7 +43,11 @@ fn push_one(conn: &mut Connection, op: &PushOp, at: &str) {
 #[test]
 fn push_then_pull_roundtrip() {
     let mut conn = setup_db();
-    push_one(&mut conn, &msg_op("op-1", "msg-1", "hello", 0), "2026-01-02T00:00:00Z");
+    push_one(
+        &mut conn,
+        &msg_op("op-1", "msg-1", "hello", 0),
+        "2026-01-02T00:00:00Z",
+    );
 
     let result: PullResult = pull(&mut conn, None, 10, "2026-01-02T00:01:00Z").expect("pull");
     assert_eq!(result.changes.len(), 1);
@@ -77,7 +79,11 @@ fn replay_same_op_id_writes_one_row() {
 #[test]
 fn wrong_base_version_is_conflict_2004() {
     let mut conn = setup_db();
-    push_one(&mut conn, &msg_op("op-1", "msg-1", "v1", 0), "2026-01-02T00:00:00Z");
+    push_one(
+        &mut conn,
+        &msg_op("op-1", "msg-1", "v1", 0),
+        "2026-01-02T00:00:00Z",
+    );
 
     let (applied, conflicts) = push(
         &mut conn,
@@ -94,9 +100,21 @@ fn wrong_base_version_is_conflict_2004() {
 #[test]
 fn cursor_pagination() {
     let mut conn = setup_db();
-    push_one(&mut conn, &msg_op("op-1", "m1", "one", 0), "2026-01-02T00:00:00Z");
-    push_one(&mut conn, &msg_op("op-2", "m2", "two", 0), "2026-01-02T00:01:00Z");
-    push_one(&mut conn, &msg_op("op-3", "m3", "three", 0), "2026-01-02T00:02:00Z");
+    push_one(
+        &mut conn,
+        &msg_op("op-1", "m1", "one", 0),
+        "2026-01-02T00:00:00Z",
+    );
+    push_one(
+        &mut conn,
+        &msg_op("op-2", "m2", "two", 0),
+        "2026-01-02T00:01:00Z",
+    );
+    push_one(
+        &mut conn,
+        &msg_op("op-3", "m3", "three", 0),
+        "2026-01-02T00:02:00Z",
+    );
 
     let page1 = pull(&mut conn, None, 2, "2026-01-02T00:03:00Z").expect("page1");
     assert_eq!(page1.changes.len(), 2);
@@ -129,11 +147,23 @@ fn expired_cursor_is_3004() {
 #[test]
 fn change_shape_matches_contract() {
     let mut conn = setup_db();
-    push_one(&mut conn, &msg_op("op-1", "msg-1", "hello", 0), "2026-01-02T00:00:00Z");
+    push_one(
+        &mut conn,
+        &msg_op("op-1", "msg-1", "hello", 0),
+        "2026-01-02T00:00:00Z",
+    );
     let result = pull(&mut conn, None, 10, "2026-01-02T00:01:00Z").expect("pull");
     let change: Change = result.changes[0].clone();
     let value = serde_json::to_value(&change).expect("serialize change");
-    for key in ["entity", "id", "op", "version", "updatedAt", "deleted", "payload"] {
+    for key in [
+        "entity",
+        "id",
+        "op",
+        "version",
+        "updatedAt",
+        "deleted",
+        "payload",
+    ] {
         assert!(value.get(key).is_some(), "change 缺字段 {}", key);
     }
 }
@@ -143,7 +173,10 @@ fn error_codes_match_contract() {
     let pairs = [
         (SyncError::MissingParam.code(), 2001u16),
         (SyncError::InvalidParam.code(), 2002),
-        (SyncError::VersionConflict(serde_json::Value::Null).code(), 2004),
+        (
+            SyncError::VersionConflict(serde_json::Value::Null).code(),
+            2004,
+        ),
         (SyncError::IdempotencyConflict.code(), 2005),
         (SyncError::CursorExpired.code(), 3004),
         (SyncError::DbError.code(), 5001),

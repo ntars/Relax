@@ -2,11 +2,11 @@
 //! push：opId 幂等 + baseVersion 冲突；业务写与 applied_ops 同事务（手册 17.2）。
 //! pull：applied_ops 作变更源，按 applied_at 游标分页；sync_cursors 仅保留 7 天，过期→3004。
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{params, Connection, OptionalExtension};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use super::{AppliedOp, Change, ConflictOp, PullResult, PushOp, SyncError, code};
+use super::{code, AppliedOp, Change, ConflictOp, PullResult, PushOp, SyncError};
 
 const CURSOR_TTL_DAYS: i64 = 7;
 
@@ -117,17 +117,18 @@ fn lookup_applied(tx: &Connection, op_id: &str) -> Result<Option<String>, SyncEr
 }
 
 fn replay_applied(raw: &str, fp: &str) -> Result<AppliedOp, SyncError> {
-    let envelope: serde_json::Value =
-        serde_json::from_str(raw).map_err(|_| SyncError::DbError)?;
-    let stored_fp = envelope
-        .get("fp")
-        .and_then(|v| v.as_str())
-        .unwrap_or("");
+    let envelope: serde_json::Value = serde_json::from_str(raw).map_err(|_| SyncError::DbError)?;
+    let stored_fp = envelope.get("fp").and_then(|v| v.as_str()).unwrap_or("");
     if stored_fp != fp {
         return Err(SyncError::IdempotencyConflict);
     }
-    serde_json::from_value(envelope.get("result").cloned().unwrap_or(serde_json::Value::Null))
-        .map_err(|_| SyncError::DbError)
+    serde_json::from_value(
+        envelope
+            .get("result")
+            .cloned()
+            .unwrap_or(serde_json::Value::Null),
+    )
+    .map_err(|_| SyncError::DbError)
 }
 
 /// 事务内应用单个 push：Ok(applied) 或 Err(conflict)（不中断批次）。
@@ -213,7 +214,11 @@ pub fn push(
 }
 
 /// 解析 since 游标的水位线（applied_at）；None→空 watermark。
-fn cursor_watermark(conn: &Connection, since: Option<&str>, now: &str) -> Result<String, SyncError> {
+fn cursor_watermark(
+    conn: &Connection,
+    since: Option<&str>,
+    now: &str,
+) -> Result<String, SyncError> {
     let Some(cursor_id) = since else {
         return Ok(String::new());
     };

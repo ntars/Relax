@@ -6,9 +6,7 @@ pub mod backoff;
 pub mod frame;
 
 pub use backoff::{is_fatal, Backoff, BACKOFF_MS};
-pub use frame::{
-    heartbeat_expired, EventKind, FrameParser, StreamEvent, HEARTBEAT_TIMEOUT_SECS,
-};
+pub use frame::{heartbeat_expired, EventKind, FrameParser, StreamEvent, HEARTBEAT_TIMEOUT_SECS};
 
 use thiserror::Error;
 

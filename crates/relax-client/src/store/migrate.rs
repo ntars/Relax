@@ -8,11 +8,26 @@ use thiserror::Error;
 
 /// (文件名, SQL 全文) 按序号排列，与服务端 migrate.rs 完全一致。
 const MIGRATIONS: [(&str, &str); 5] = [
-    ("0001_identity.sql", include_str!("../../../../migrations/0001_identity.sql")),
-    ("0002_chat.sql", include_str!("../../../../migrations/0002_chat.sql")),
-    ("0003_content.sql", include_str!("../../../../migrations/0003_content.sql")),
-    ("0004_files.sql", include_str!("../../../../migrations/0004_files.sql")),
-    ("0005_ops.sql", include_str!("../../../../migrations/0005_ops.sql")),
+    (
+        "0001_identity.sql",
+        include_str!("../../../../migrations/0001_identity.sql"),
+    ),
+    (
+        "0002_chat.sql",
+        include_str!("../../../../migrations/0002_chat.sql"),
+    ),
+    (
+        "0003_content.sql",
+        include_str!("../../../../migrations/0003_content.sql"),
+    ),
+    (
+        "0004_files.sql",
+        include_str!("../../../../migrations/0004_files.sql"),
+    ),
+    (
+        "0005_ops.sql",
+        include_str!("../../../../migrations/0005_ops.sql"),
+    ),
 ];
 
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -89,7 +104,9 @@ pub fn migrate_client(conn: &mut Connection) -> Result<MigrateOutcome, MigrateEr
     .map_err(|e| MigrateError::Failed(e.to_string()))?;
 
     let now = Utc::now().to_rfc3339();
-    let tx = conn.transaction().map_err(|e| MigrateError::Failed(e.to_string()))?;
+    let tx = conn
+        .transaction()
+        .map_err(|e| MigrateError::Failed(e.to_string()))?;
     let mut applied = Vec::new();
     for (filename, sql) in MIGRATIONS {
         let sum = checksum(sql);
@@ -116,7 +133,8 @@ pub fn migrate_client(conn: &mut Connection) -> Result<MigrateOutcome, MigrateEr
             }
         }
     }
-    tx.commit().map_err(|e| MigrateError::Failed(e.to_string()))?;
+    tx.commit()
+        .map_err(|e| MigrateError::Failed(e.to_string()))?;
     conn.execute_batch(CLIENT_TABLES_SQL)
         .map_err(|e| MigrateError::Failed(e.to_string()))?;
     Ok(MigrateOutcome {
@@ -127,7 +145,9 @@ pub fn migrate_client(conn: &mut Connection) -> Result<MigrateOutcome, MigrateEr
 
 pub fn schema_version(conn: &Connection) -> Result<u32, MigrateError> {
     let n: i64 = conn
-        .query_row("SELECT COUNT(*) FROM schema_migrations", [], |row| row.get(0))
+        .query_row("SELECT COUNT(*) FROM schema_migrations", [], |row| {
+            row.get(0)
+        })
         .map_err(|e| MigrateError::Failed(e.to_string()))?;
     Ok(n as u32)
 }

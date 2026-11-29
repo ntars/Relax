@@ -2,16 +2,31 @@
 //! checksum 不符立即报错（CLI 映射 exit 6，手册 4.1）；已应用的迁移绝不改文件，只追加新迁移。
 
 use chrono::Utc;
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{params, Connection, OptionalExtension};
 use thiserror::Error;
 
 /// (文件名, SQL 全文) 按序号排列，文件一旦提交不可改。
 const MIGRATIONS: [(&str, &str); 5] = [
-    ("0001_identity.sql", include_str!("../../../migrations/0001_identity.sql")),
-    ("0002_chat.sql", include_str!("../../../migrations/0002_chat.sql")),
-    ("0003_content.sql", include_str!("../../../migrations/0003_content.sql")),
-    ("0004_files.sql", include_str!("../../../migrations/0004_files.sql")),
-    ("0005_ops.sql", include_str!("../../../migrations/0005_ops.sql")),
+    (
+        "0001_identity.sql",
+        include_str!("../../../migrations/0001_identity.sql"),
+    ),
+    (
+        "0002_chat.sql",
+        include_str!("../../../migrations/0002_chat.sql"),
+    ),
+    (
+        "0003_content.sql",
+        include_str!("../../../migrations/0003_content.sql"),
+    ),
+    (
+        "0004_files.sql",
+        include_str!("../../../migrations/0004_files.sql"),
+    ),
+    (
+        "0005_ops.sql",
+        include_str!("../../../migrations/0005_ops.sql"),
+    ),
 ];
 
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -69,7 +84,9 @@ pub fn migrate(conn: &mut Connection) -> Result<MigrateOutcome, MigrateError> {
     .map_err(|e| MigrateError::Failed(e.to_string()))?;
 
     let now = Utc::now().to_rfc3339();
-    let tx = conn.transaction().map_err(|e| MigrateError::Failed(e.to_string()))?;
+    let tx = conn
+        .transaction()
+        .map_err(|e| MigrateError::Failed(e.to_string()))?;
     let mut applied = Vec::new();
     let mut pending = Vec::new();
 
@@ -101,7 +118,8 @@ pub fn migrate(conn: &mut Connection) -> Result<MigrateOutcome, MigrateError> {
         pending.push(filename.to_string());
     }
 
-    tx.commit().map_err(|e| MigrateError::Failed(e.to_string()))?;
+    tx.commit()
+        .map_err(|e| MigrateError::Failed(e.to_string()))?;
 
     Ok(MigrateOutcome {
         applied,
@@ -113,7 +131,9 @@ pub fn migrate(conn: &mut Connection) -> Result<MigrateOutcome, MigrateError> {
 /// 当前 schema 版本 = schema_migrations 的应用条数（序号连续，等于最大序号）。
 pub fn schema_version(conn: &Connection) -> Result<u32, MigrateError> {
     let n: i64 = conn
-        .query_row("SELECT COUNT(*) FROM schema_migrations", [], |row| row.get(0))
+        .query_row("SELECT COUNT(*) FROM schema_migrations", [], |row| {
+            row.get(0)
+        })
         .map_err(|e| MigrateError::Failed(e.to_string()))?;
     Ok(n as u32)
 }

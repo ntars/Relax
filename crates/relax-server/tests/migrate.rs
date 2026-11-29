@@ -28,11 +28,33 @@ fn all_business_tables_exist() {
     let mut conn = Connection::open_in_memory().expect("open");
     migrate(&mut conn).expect("migrate");
     let tables = [
-        "members", "devices", "sessions", "invite_codes", "totp_counters", "app_settings",
-        "messages", "message_mentions", "message_reads", "announcements", "announcement_reads",
-        "feeds", "news_items", "news_reads", "routines", "schedules", "notifications",
-        "folders", "uploads", "files", "albums", "album_files",
-        "audit_logs", "backups", "applied_ops", "sync_cursors", "schema_migrations",
+        "members",
+        "devices",
+        "sessions",
+        "invite_codes",
+        "totp_counters",
+        "app_settings",
+        "messages",
+        "message_mentions",
+        "message_reads",
+        "announcements",
+        "announcement_reads",
+        "feeds",
+        "news_items",
+        "news_reads",
+        "routines",
+        "schedules",
+        "notifications",
+        "folders",
+        "uploads",
+        "files",
+        "albums",
+        "album_files",
+        "audit_logs",
+        "backups",
+        "applied_ops",
+        "sync_cursors",
+        "schema_migrations",
     ];
     for table in tables {
         let count: i64 = conn

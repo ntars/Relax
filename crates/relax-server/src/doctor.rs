@@ -42,7 +42,11 @@ pub struct DoctorReport {
 
 impl DoctorReport {
     pub fn exit_code(&self) -> u8 {
-        if !self.ok { 1 } else { 0 }
+        if !self.ok {
+            1
+        } else {
+            0
+        }
     }
 
     pub fn has_red(&self) -> bool {
@@ -108,64 +112,210 @@ pub fn run(input: &DoctorInput) -> DoctorReport {
     };
 
     // 1. 工具链版本（缺依赖 → fail/exit5 语义由调用方 exit_code 处理）。
-    push("toolchain", if input.missing_dependency { CheckStatus::Fail } else { CheckStatus::Ok },
-         if input.missing_dependency { "缺少必需依赖" } else { "工具链版本就绪" },
-         if input.missing_dependency { Some(DegradedLevel::Integrity) } else { None });
+    push(
+        "toolchain",
+        if input.missing_dependency {
+            CheckStatus::Fail
+        } else {
+            CheckStatus::Ok
+        },
+        if input.missing_dependency {
+            "缺少必需依赖"
+        } else {
+            "工具链版本就绪"
+        },
+        if input.missing_dependency {
+            Some(DegradedLevel::Integrity)
+        } else {
+            None
+        },
+    );
     // 2. 契约版本一致。
-    push("contract_version", CheckStatus::Ok, &format!("契约版本 {}", input.contract_version), None);
+    push(
+        "contract_version",
+        CheckStatus::Ok,
+        &format!("契约版本 {}", input.contract_version),
+        None,
+    );
     // 3. DB 可打开且 WAL 正常。
-    push("database", if input.db_ok { CheckStatus::Ok } else { CheckStatus::Fail },
-         if input.db_ok { "DB 可打开且 WAL 正常" } else { "DB 不可打开或 WAL 异常" },
-         if input.db_ok { None } else { Some(DegradedLevel::Integrity) });
+    push(
+        "database",
+        if input.db_ok {
+            CheckStatus::Ok
+        } else {
+            CheckStatus::Fail
+        },
+        if input.db_ok {
+            "DB 可打开且 WAL 正常"
+        } else {
+            "DB 不可打开或 WAL 异常"
+        },
+        if input.db_ok {
+            None
+        } else {
+            Some(DegradedLevel::Integrity)
+        },
+    );
     // 4. schema_migrations checksum。
-    push("schema_checksum", if input.checksum_ok { CheckStatus::Ok } else { CheckStatus::Fail },
-         if input.checksum_ok { "checksum 匹配" } else { "checksum 不匹配" },
-         if input.checksum_ok { None } else { Some(DegradedLevel::Integrity) });
+    push(
+        "schema_checksum",
+        if input.checksum_ok {
+            CheckStatus::Ok
+        } else {
+            CheckStatus::Fail
+        },
+        if input.checksum_ok {
+            "checksum 匹配"
+        } else {
+            "checksum 不匹配"
+        },
+        if input.checksum_ok {
+            None
+        } else {
+            Some(DegradedLevel::Integrity)
+        },
+    );
     // 5. 存储目录可写且余量 > 10%。
-    push("storage", if input.storage_ok { CheckStatus::Ok } else { CheckStatus::Warn },
-         if input.storage_ok { "目录可写且余量充足" } else { "目录不可写或余量不足" },
-         if input.storage_ok { None } else { Some(DegradedLevel::Functional) });
+    push(
+        "storage",
+        if input.storage_ok {
+            CheckStatus::Ok
+        } else {
+            CheckStatus::Warn
+        },
+        if input.storage_ok {
+            "目录可写且余量充足"
+        } else {
+            "目录不可写或余量不足"
+        },
+        if input.storage_ok {
+            None
+        } else {
+            Some(DegradedLevel::Functional)
+        },
+    );
     // 6. 证书有效期 > 30 天。
     let cert_status = match input.cert_days_remaining {
         None => CheckStatus::Warn,
         Some(d) if d < CERT_WARN_DAYS => CheckStatus::Warn,
         Some(_) => CheckStatus::Ok,
     };
-    push("cert_expiry", cert_status,
-         match input.cert_days_remaining {
-             None => "未配置证书（TLS 由反代终止时属预期）",
-             Some(d) => return_msg_cert(d),
-         },
-         if cert_status == CheckStatus::Warn { Some(DegradedLevel::Functional) } else { None });
+    push(
+        "cert_expiry",
+        cert_status,
+        match input.cert_days_remaining {
+            None => "未配置证书（TLS 由反代终止时属预期）",
+            Some(d) => return_msg_cert(d),
+        },
+        if cert_status == CheckStatus::Warn {
+            Some(DegradedLevel::Functional)
+        } else {
+            None
+        },
+    );
     // 7. 证书 SAN 覆盖 host（无证书时黄，不红）。
-    push("cert_san", if input.cert_days_remaining.is_some() { CheckStatus::Ok } else { CheckStatus::Warn },
-         "证书 SAN 覆盖配置 host", None);
+    push(
+        "cert_san",
+        if input.cert_days_remaining.is_some() {
+            CheckStatus::Ok
+        } else {
+            CheckStatus::Warn
+        },
+        "证书 SAN 覆盖配置 host",
+        None,
+    );
     // 8. 隧道连通。
-    push("tunnel", if input.tunnel_ok { CheckStatus::Ok } else { CheckStatus::Warn },
-         if input.tunnel_ok { "隧道连通" } else { "隧道未连接或未配置" },
-         if input.tunnel_ok { None } else { Some(DegradedLevel::Functional) });
+    push(
+        "tunnel",
+        if input.tunnel_ok {
+            CheckStatus::Ok
+        } else {
+            CheckStatus::Warn
+        },
+        if input.tunnel_ok {
+            "隧道连通"
+        } else {
+            "隧道未连接或未配置"
+        },
+        if input.tunnel_ok {
+            None
+        } else {
+            Some(DegradedLevel::Functional)
+        },
+    );
     // 9. 最近备份 < 48h。
-    let backup_fresh = input.hours_since_backup.map(|h| h < BACKUP_WARN_HOURS).unwrap_or(false);
-    push("recent_backup", if backup_fresh { CheckStatus::Ok } else { CheckStatus::Warn },
-         match input.hours_since_backup {
-             Some(h) if h < BACKUP_WARN_HOURS => "最近备份在 48h 内",
-             Some(h) => return_msg_backup(h),
-             None => "从未备份",
-         },
-         if backup_fresh { None } else { Some(DegradedLevel::Functional) });
+    let backup_fresh = input
+        .hours_since_backup
+        .map(|h| h < BACKUP_WARN_HOURS)
+        .unwrap_or(false);
+    push(
+        "recent_backup",
+        if backup_fresh {
+            CheckStatus::Ok
+        } else {
+            CheckStatus::Warn
+        },
+        match input.hours_since_backup {
+            Some(h) if h < BACKUP_WARN_HOURS => "最近备份在 48h 内",
+            Some(h) => return_msg_backup(h),
+            None => "从未备份",
+        },
+        if backup_fresh {
+            None
+        } else {
+            Some(DegradedLevel::Functional)
+        },
+    );
     // 10. 待处理 degraded 数。
-    push("pending_degraded", if input.pending_degraded == 0 { CheckStatus::Ok } else { CheckStatus::Warn },
-         &format!("待处理 degraded {} 项", input.pending_degraded), None);
+    push(
+        "pending_degraded",
+        if input.pending_degraded == 0 {
+            CheckStatus::Ok
+        } else {
+            CheckStatus::Warn
+        },
+        &format!("待处理 degraded {} 项", input.pending_degraded),
+        None,
+    );
     // 11. 日志目录大小。
     let log_ok = input.log_bytes <= LOG_LIMIT_BYTES;
-    push("log_size", if log_ok { CheckStatus::Ok } else { CheckStatus::Warn },
-         &format!("日志目录 {} 字节（上限 {}）", input.log_bytes, LOG_LIMIT_BYTES),
-         if log_ok { None } else { Some(DegradedLevel::Functional) });
+    push(
+        "log_size",
+        if log_ok {
+            CheckStatus::Ok
+        } else {
+            CheckStatus::Warn
+        },
+        &format!(
+            "日志目录 {} 字节（上限 {}）",
+            input.log_bytes, LOG_LIMIT_BYTES
+        ),
+        if log_ok {
+            None
+        } else {
+            Some(DegradedLevel::Functional)
+        },
+    );
     // 12. 端口占用与监听地址。
     let net_ok = input.port_ok && input.bind_loopback;
-    push("port_bind", if net_ok { CheckStatus::Ok } else { CheckStatus::Fail },
-         if net_ok { "端口空闲且监听回环地址" } else { "端口被占用或监听非回环地址" },
-         if net_ok { None } else { Some(DegradedLevel::Integrity) });
+    push(
+        "port_bind",
+        if net_ok {
+            CheckStatus::Ok
+        } else {
+            CheckStatus::Fail
+        },
+        if net_ok {
+            "端口空闲且监听回环地址"
+        } else {
+            "端口被占用或监听非回环地址"
+        },
+        if net_ok {
+            None
+        } else {
+            Some(DegradedLevel::Integrity)
+        },
+    );
 
     // 诚实性硬规则：有 integrity 级降级 → complete=false（即使 ok=true）。
     let has_integrity = degraded.iter().any(|d| d.level == DegradedLevel::Integrity);
@@ -174,7 +324,11 @@ pub fn run(input: &DoctorInput) -> DoctorReport {
     DoctorReport {
         ok,
         complete,
-        reason: if ok { None } else { Some("存在红项，运行 doctor 查看明细".into()) },
+        reason: if ok {
+            None
+        } else {
+            Some("存在红项，运行 doctor 查看明细".into())
+        },
         degraded,
         version: input.version.clone(),
         schema_version: input.schema_version,
@@ -185,11 +339,19 @@ pub fn run(input: &DoctorInput) -> DoctorReport {
 }
 
 fn return_msg_cert(days: i64) -> &'static str {
-    if days < CERT_WARN_DAYS { "证书剩余不足 30 天" } else { "证书有效期充足" }
+    if days < CERT_WARN_DAYS {
+        "证书剩余不足 30 天"
+    } else {
+        "证书有效期充足"
+    }
 }
 
 fn return_msg_backup(hours: i64) -> &'static str {
-    if hours >= BACKUP_WARN_HOURS { "最近备份超过 48 小时" } else { "最近备份在 48h 内" }
+    if hours >= BACKUP_WARN_HOURS {
+        "最近备份超过 48 小时"
+    } else {
+        "最近备份在 48h 内"
+    }
 }
 
 /// 默认健康输入（CLI 在真实环境采集后覆盖）。
@@ -251,7 +413,15 @@ mod tests {
     fn required_fields_present_in_json() {
         let r = run(&healthy_input());
         let v = serde_json::to_value(&r).unwrap();
-        for key in ["ok", "complete", "degraded", "version", "contract_version", "cert_days_remaining", "checks"] {
+        for key in [
+            "ok",
+            "complete",
+            "degraded",
+            "version",
+            "contract_version",
+            "cert_days_remaining",
+            "checks",
+        ] {
             assert!(v.get(key).is_some(), "doctor JSON 缺字段 {}", key);
         }
     }

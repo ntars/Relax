@@ -1,10 +1,10 @@
 //! 通知服务（C1.6）：occurrence_key 去重 + ack 幂等。
 //! 去重语义：同 occurrence_key 重复触发只落 1 条（验收标准 9）。
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{params, Connection, OptionalExtension};
 use uuid::Uuid;
 
-use super::{CreateNotification, Notification, NotifyError, code};
+use super::{code, CreateNotification, Notification, NotifyError};
 
 const VALID_TYPES: [&str; 4] = ["reminder", "announcement", "mention", "system"];
 
@@ -37,10 +37,7 @@ fn row_to_notification(r: &rusqlite::Row<'_>) -> rusqlite::Result<Notification> 
 const SELECT_COLS: &str = "id, member_id, type, title, body, entity, entity_id, \
                            occurrence_key, created_at, delivered_at, read_at";
 
-fn by_occurrence(
-    conn: &Connection,
-    key: &str,
-) -> Result<Option<Notification>, NotifyError> {
+fn by_occurrence(conn: &Connection, key: &str) -> Result<Option<Notification>, NotifyError> {
     let sql = format!("SELECT {SELECT_COLS} FROM notifications WHERE occurrence_key = ?1");
     conn.query_row(&sql, params![key], row_to_notification)
         .optional()
@@ -84,10 +81,7 @@ pub fn create(
 }
 
 /// 未 ack 的通知（按时间升序，SSE 连上后补发）。
-pub fn list_unacked(
-    conn: &Connection,
-    member_id: &str,
-) -> Result<Vec<Notification>, NotifyError> {
+pub fn list_unacked(conn: &Connection, member_id: &str) -> Result<Vec<Notification>, NotifyError> {
     let sql = format!(
         "SELECT {SELECT_COLS} FROM notifications WHERE member_id = ?1 AND read_at IS NULL \
          ORDER BY created_at ASC"
@@ -96,7 +90,8 @@ pub fn list_unacked(
     let rows = stmt
         .query_map(params![member_id], row_to_notification)
         .map_err(|_| NotifyError::DbError)?;
-    rows.collect::<Result<Vec<_>, _>>().map_err(|_| NotifyError::DbError)
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|_| NotifyError::DbError)
 }
 
 /// ack：写 read_at，幂等（重复 ack 不报错，不存在→2003）。
@@ -114,7 +109,11 @@ pub fn ack(conn: &mut Connection, id: &str, at: &str) -> Result<(), NotifyError>
         return Ok(());
     }
     let exists: Option<String> = conn
-        .query_row("SELECT id FROM notifications WHERE id = ?1", params![id], |r| r.get(0))
+        .query_row(
+            "SELECT id FROM notifications WHERE id = ?1",
+            params![id],
+            |r| r.get(0),
+        )
         .optional()
         .map_err(|_| NotifyError::DbError)?;
     match exists {

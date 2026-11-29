@@ -6,6 +6,7 @@ mod docs;
 mod gen;
 mod no_skips;
 mod perf;
+mod quality;
 mod release;
 mod scan;
 mod security;
@@ -21,6 +22,7 @@ pub use docs::check_docs;
 pub use gen::{check_gen, gen_ts};
 pub use no_skips::check_no_skips;
 pub use perf::run_perf;
+pub use quality::{check_clippy, check_fmt, check_test};
 pub use release::run_release;
 pub use security::run_security;
 pub use size::check_size;
@@ -44,6 +46,8 @@ pub(crate) fn root() -> PathBuf {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
     Pass,
+    /// 渐进式 ci 的保留语义：未来新增闸门未建成时记 SKIP，--strict 会判红。
+    #[allow(dead_code)]
     Skip,
     Fail,
 }
@@ -56,13 +60,23 @@ pub struct GateResult {
 
 impl GateResult {
     pub fn pass(detail: impl Into<String>) -> Self {
-        Self { outcome: Outcome::Pass, detail: detail.into() }
+        Self {
+            outcome: Outcome::Pass,
+            detail: detail.into(),
+        }
     }
+    #[allow(dead_code)]
     pub fn skip(detail: impl Into<String>) -> Self {
-        Self { outcome: Outcome::Skip, detail: detail.into() }
+        Self {
+            outcome: Outcome::Skip,
+            detail: detail.into(),
+        }
     }
     pub fn fail(detail: impl Into<String>) -> Self {
-        Self { outcome: Outcome::Fail, detail: detail.into() }
+        Self {
+            outcome: Outcome::Fail,
+            detail: detail.into(),
+        }
     }
     pub fn tag(&self) -> &'static str {
         match self.outcome {

@@ -48,8 +48,13 @@ fn to_items(body: &Value, keys: &[&str]) -> Vec<Value> {
 #[command]
 pub async fn file_list() -> Result<Value, String> {
     let url = format!("{}/files", base_url());
-    let resp = reqwest::get(&url).await.map_err(|_| "3001:服务端不可达".to_string())?;
-    let body: Value = resp.json().await.map_err(|_| "3003:响应解析失败".to_string())?;
+    let resp = reqwest::get(&url)
+        .await
+        .map_err(|_| "3001:服务端不可达".to_string())?;
+    let body: Value = resp
+        .json()
+        .await
+        .map_err(|_| "3003:响应解析失败".to_string())?;
     if !body.get("ok").and_then(Value::as_bool).unwrap_or(true) {
         return Err(envelope_err(&body));
     }
@@ -68,7 +73,10 @@ pub async fn file_upload(name: String, size: i64, mime: String) -> Result<Value,
         .send()
         .await
         .map_err(|_| "3005:上传中断".to_string())?;
-    let value: Value = resp.json().await.map_err(|_| "3003:响应解析失败".to_string())?;
+    let value: Value = resp
+        .json()
+        .await
+        .map_err(|_| "3003:响应解析失败".to_string())?;
     if !value.get("ok").and_then(Value::as_bool).unwrap_or(true) {
         return Err(envelope_err(&value));
     }
@@ -79,8 +87,13 @@ pub async fn file_upload(name: String, size: i64, mime: String) -> Result<Value,
 #[command]
 pub async fn file_recycle_list() -> Result<Value, String> {
     let url = format!("{}/files/recycle", base_url());
-    let resp = reqwest::get(&url).await.map_err(|_| "3001:服务端不可达".to_string())?;
-    let body: Value = resp.json().await.map_err(|_| "3003:响应解析失败".to_string())?;
+    let resp = reqwest::get(&url)
+        .await
+        .map_err(|_| "3001:服务端不可达".to_string())?;
+    let body: Value = resp
+        .json()
+        .await
+        .map_err(|_| "3003:响应解析失败".to_string())?;
     if !body.get("ok").and_then(Value::as_bool).unwrap_or(true) {
         return Err(envelope_err(&body));
     }
@@ -96,7 +109,10 @@ pub async fn file_restore(id: String) -> Result<Value, String> {
         .send()
         .await
         .map_err(|_| "3001:服务端不可达".to_string())?;
-    let value: Value = resp.json().await.map_err(|_| "3003:响应解析失败".to_string())?;
+    let value: Value = resp
+        .json()
+        .await
+        .map_err(|_| "3003:响应解析失败".to_string())?;
     if !value.get("ok").and_then(Value::as_bool).unwrap_or(true) {
         return Err(envelope_err(&value));
     }
@@ -112,7 +128,10 @@ pub async fn file_delete(id: String) -> Result<Value, String> {
         .send()
         .await
         .map_err(|_| "3001:服务端不可达".to_string())?;
-    let value: Value = resp.json().await.map_err(|_| "3003:响应解析失败".to_string())?;
+    let value: Value = resp
+        .json()
+        .await
+        .map_err(|_| "3003:响应解析失败".to_string())?;
     if !value.get("ok").and_then(Value::as_bool).unwrap_or(true) {
         return Err(envelope_err(&value));
     }

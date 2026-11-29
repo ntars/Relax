@@ -4,11 +4,11 @@
 use std::fs;
 use std::path::Path;
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{params, Connection, OptionalExtension};
 
 use super::{
-    FileError, FileRecord, RECYCLE_RETENTION_DAYS, RangeSpec,
-    epoch_to_rfc3339, is_sha256_hex, parse_range,
+    epoch_to_rfc3339, is_sha256_hex, parse_range, FileError, FileRecord, RangeSpec,
+    RECYCLE_RETENTION_DAYS,
 };
 use crate::modules::files::service::file_by_id;
 
@@ -75,24 +75,43 @@ pub fn list_recycle(conn: &Connection, now_epoch: i64) -> Result<Vec<FileRecord>
                created_at, updated_at, deleted_at, recycled_at \
                FROM files WHERE deleted_at IS NOT NULL AND recycled_at > ?1 ORDER BY recycled_at DESC";
     let mut stmt = conn.prepare(sql).map_err(|_| FileError::DbError)?;
-    let rows = stmt.query_map(params![cutoff], |r| {
-        Ok(FileRecord {
-            id: r.get(0)?, folder_id: r.get(1)?, name: r.get(2)?, rel_path: r.get(3)?,
-            mime: r.get(4)?, size: r.get(5)?, sha256: r.get(6)?, storage_path: r.get(7)?,
-            thumbnail_path: r.get(8)?, source: r.get(9)?, captured_at: r.get(10)?,
-            device_id: r.get(11)?, uploaded_by: r.get(12)?, version: r.get(13)?,
-            created_at: r.get(14)?, updated_at: r.get(15)?, deleted_at: r.get(16)?,
-            recycled_at: r.get(17)?,
+    let rows = stmt
+        .query_map(params![cutoff], |r| {
+            Ok(FileRecord {
+                id: r.get(0)?,
+                folder_id: r.get(1)?,
+                name: r.get(2)?,
+                rel_path: r.get(3)?,
+                mime: r.get(4)?,
+                size: r.get(5)?,
+                sha256: r.get(6)?,
+                storage_path: r.get(7)?,
+                thumbnail_path: r.get(8)?,
+                source: r.get(9)?,
+                captured_at: r.get(10)?,
+                device_id: r.get(11)?,
+                uploaded_by: r.get(12)?,
+                version: r.get(13)?,
+                created_at: r.get(14)?,
+                updated_at: r.get(15)?,
+                deleted_at: r.get(16)?,
+                recycled_at: r.get(17)?,
+            })
         })
-    })
-    .map_err(|_| FileError::DbError)?;
-    rows.collect::<Result<Vec<_>, _>>().map_err(|_| FileError::DbError)
+        .map_err(|_| FileError::DbError)?;
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|_| FileError::DbError)
 }
 
 /// 清理超过保留期的回收站项（永久删除）。
-pub fn purge_expired(conn: &mut Connection, now_epoch: i64, base_dir: &Path) -> Result<usize, FileError> {
+pub fn purge_expired(
+    conn: &mut Connection,
+    now_epoch: i64,
+    base_dir: &Path,
+) -> Result<usize, FileError> {
     let cutoff = epoch_to_rfc3339(now_epoch - RECYCLE_RETENTION_DAYS * 86400);
-    let sql = "SELECT id, storage_path FROM files WHERE deleted_at IS NOT NULL AND recycled_at <= ?1";
+    let sql =
+        "SELECT id, storage_path FROM files WHERE deleted_at IS NOT NULL AND recycled_at <= ?1";
     let mut stmt = conn.prepare(sql).map_err(|_| FileError::DbError)?;
     let rows: Vec<(String, String)> = stmt
         .query_map(params![cutoff], |r| Ok((r.get(0)?, r.get(1)?)))
@@ -115,20 +134,32 @@ pub fn purge_expired(conn: &mut Connection, now_epoch: i64, base_dir: &Path) -> 
 /// 文件夹非空检查（删除前调用，非空 → 2008）。
 pub fn folder_is_empty(conn: &Connection, folder_id: &str) -> Result<bool, FileError> {
     let exists: Option<String> = conn
-        .query_row("SELECT id FROM folders WHERE id = ?1 AND deleted_at IS NULL", params![folder_id], |r| r.get(0))
+        .query_row(
+            "SELECT id FROM folders WHERE id = ?1 AND deleted_at IS NULL",
+            params![folder_id],
+            |r| r.get(0),
+        )
         .optional()
         .map_err(|_| FileError::DbError)?;
     if exists.is_none() {
         return Err(FileError::NotFound);
     }
     let n: i64 = conn
-        .query_row("SELECT count(*) FROM files WHERE folder_id = ?1 AND deleted_at IS NULL", params![folder_id], |r| r.get(0))
+        .query_row(
+            "SELECT count(*) FROM files WHERE folder_id = ?1 AND deleted_at IS NULL",
+            params![folder_id],
+            |r| r.get(0),
+        )
         .map_err(|_| FileError::DbError)?;
     Ok(n == 0)
 }
 
 /// 删除文件夹（非空 → 2008）。
-pub fn delete_folder(conn: &mut Connection, folder_id: &str, now_epoch: i64) -> Result<(), FileError> {
+pub fn delete_folder(
+    conn: &mut Connection,
+    folder_id: &str,
+    now_epoch: i64,
+) -> Result<(), FileError> {
     if !folder_is_empty(conn, folder_id)? {
         return Err(FileError::FolderNotEmpty);
     }

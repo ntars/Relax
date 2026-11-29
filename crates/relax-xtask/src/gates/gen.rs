@@ -12,12 +12,17 @@ fn workspace_root() -> PathBuf {
 
 fn read_contract(name: &str) -> Value {
     let path = workspace_root().join("contracts").join(name);
-    let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("读取 {} 失败: {}", name, e));
-    text.parse().unwrap_or_else(|e| panic!("解析 {} 失败: {}", name, e))
+    let text =
+        std::fs::read_to_string(path).unwrap_or_else(|e| panic!("读取 {} 失败: {}", name, e));
+    text.parse()
+        .unwrap_or_else(|e| panic!("解析 {} 失败: {}", name, e))
 }
 
 fn ts_string(s: &str) -> String {
-    let escaped = s.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n");
+    let escaped = s
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', "\\n");
     format!("\"{}\"", escaped)
 }
 
@@ -32,7 +37,10 @@ fn error_codes_ts() -> String {
             let http = item.get("http").and_then(|x| x.as_u64()).unwrap_or(0);
             let message = item.get("message").and_then(|x| x.as_str()).unwrap_or("");
             let action = item.get("action").and_then(|x| x.as_str()).unwrap_or("");
-            let retryable = item.get("retryable").and_then(|x| x.as_bool()).unwrap_or(false);
+            let retryable = item
+                .get("retryable")
+                .and_then(|x| x.as_bool())
+                .unwrap_or(false);
             out.push_str(&format!(
                 "  {}: {{ code: {}, name: {}, http: {}, message: {}, action: {}, retryable: {} }},\n",
                 code, code, ts_string(name), http, ts_string(message), ts_string(action), retryable
@@ -47,12 +55,23 @@ fn error_codes_ts() -> String {
 fn capabilities_ts() -> String {
     let v = read_contract("capabilities.json");
     let mut out = String::from(HEADER);
-    let roles: Vec<String> = v.get("roles")
+    let roles: Vec<String> = v
+        .get("roles")
         .and_then(|r| r.as_array())
-        .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(String::from))
+                .collect()
+        })
         .unwrap_or_default();
     out.push_str("export const ROLES = [");
-    out.push_str(&roles.iter().map(|r| ts_string(r)).collect::<Vec<_>>().join(", "));
+    out.push_str(
+        &roles
+            .iter()
+            .map(|r| ts_string(r))
+            .collect::<Vec<_>>()
+            .join(", "),
+    );
     out.push_str("] as const;\n");
     out.push_str("export type Role = typeof ROLES[number];\n\n");
     out.push_str("export const CAPABILITIES: Record<string, readonly Role[]> = {\n");
@@ -60,9 +79,17 @@ fn capabilities_ts() -> String {
         let mut keys: Vec<&String> = caps.keys().collect();
         keys.sort();
         for key in keys {
-            let granted = caps.get(key).and_then(|g| g.as_array()).map(|a| {
-                a.iter().filter_map(|x| x.as_str()).map(ts_string).collect::<Vec<_>>().join(", ")
-            }).unwrap_or_default();
+            let granted = caps
+                .get(key)
+                .and_then(|g| g.as_array())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| x.as_str())
+                        .map(ts_string)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                })
+                .unwrap_or_default();
             out.push_str(&format!("  {}: [{}],\n", ts_string(key), granted));
         }
     }
@@ -71,7 +98,10 @@ fn capabilities_ts() -> String {
 }
 
 fn generated() -> Vec<(&'static str, String)> {
-    vec![("error-codes.ts", error_codes_ts()), ("capabilities.ts", capabilities_ts())]
+    vec![
+        ("error-codes.ts", error_codes_ts()),
+        ("capabilities.ts", capabilities_ts()),
+    ]
 }
 
 pub fn gen_ts() -> super::super::Exit {
@@ -105,6 +135,9 @@ pub fn check_gen() -> GateResult {
     if diffs.is_empty() {
         GateResult::pass("ui/src/gen 与契约逐字节一致")
     } else {
-        GateResult::fail(format!("生成物过期: {}（运行 cargo xtask gen-ts）", diffs.join("; ")))
+        GateResult::fail(format!(
+            "生成物过期: {}（运行 cargo xtask gen-ts）",
+            diffs.join("; ")
+        ))
     }
 }

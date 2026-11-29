@@ -19,8 +19,16 @@ fn manifest(offsite: bool, integrity: bool) -> relax_server::jobs::backup::Backu
         db_sha256: "a".repeat(64),
         db_bytes: 4096,
         files: vec![
-            FileEntry { rel_path: "files/2026/11/f1.bin".into(), sha256: "b".repeat(64), bytes: 100 },
-            FileEntry { rel_path: "files/2026/11/f2.bin".into(), sha256: "c".repeat(64), bytes: 200 },
+            FileEntry {
+                rel_path: "files/2026/11/f1.bin".into(),
+                sha256: "b".repeat(64),
+                bytes: 100,
+            },
+            FileEntry {
+                rel_path: "files/2026/11/f2.bin".into(),
+                sha256: "c".repeat(64),
+                bytes: 200,
+            },
         ],
         offsite_configured: offsite,
         integrity_failed: integrity,
@@ -118,7 +126,10 @@ fn four_entity_counts_must_match_source_and_restored() {
     assert_eq!(compare_counts(&source, &restored), Err(vec!["files"]));
 
     let restored = EntityCounts::new(120, 340, 55, 11);
-    assert_eq!(compare_counts(&source, &restored), Err(vec!["schedules", "albums"]));
+    assert_eq!(
+        compare_counts(&source, &restored),
+        Err(vec!["schedules", "albums"])
+    );
 }
 
 #[test]
@@ -127,5 +138,9 @@ fn verify_only_respects_report_complete_flag() {
     let out = verify_only(&gap, &"a".repeat(64), &matching_hashes());
     assert!(out.structure_ok(), "结构校验仍通过");
     assert!(!out.report_complete);
-    assert_eq!(out.display_label(), "校验通过但有缺口", "不得显示纯「校验通过」掩盖缺口");
+    assert_eq!(
+        out.display_label(),
+        "校验通过但有缺口",
+        "不得显示纯「校验通过」掩盖缺口"
+    );
 }

@@ -13,8 +13,7 @@ pub struct Store {
 
 impl Store {
     pub fn open_in_memory() -> Result<Self, StoreError> {
-        let mut conn = Connection::open_in_memory()
-            .map_err(|e| StoreError::Open(e.to_string()))?;
+        let mut conn = Connection::open_in_memory().map_err(|e| StoreError::Open(e.to_string()))?;
         migrate_client(&mut conn)?;
         Ok(Self { conn })
     }
@@ -118,7 +117,11 @@ impl Store {
 
     pub fn get_state(&self, key: &str) -> Result<Option<String>, StoreError> {
         self.conn
-            .query_row("SELECT value FROM sync_state WHERE key = ?1", [key], |row| row.get(0))
+            .query_row(
+                "SELECT value FROM sync_state WHERE key = ?1",
+                [key],
+                |row| row.get(0),
+            )
             .optional()
             .map_err(|e| StoreError::Db(e.to_string()))
     }

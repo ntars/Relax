@@ -3,12 +3,12 @@
 
 use std::collections::HashSet;
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{params, Connection, OptionalExtension};
 use uuid::Uuid;
 
 use super::{
-    CreateRoutineRequest, Routine, RoutineError, RoutineView, UpdateRoutineRequest, can_edit_personal,
-    can_manage_family, can_read,
+    can_edit_personal, can_manage_family, can_read, CreateRoutineRequest, Routine, RoutineError,
+    RoutineView, UpdateRoutineRequest,
 };
 
 const SELECT_COLS: &str =
@@ -31,7 +31,11 @@ fn row_to_routine(r: &rusqlite::Row<'_>) -> rusqlite::Result<Routine> {
     })
 }
 
-fn by_id(conn: &Connection, id: &str, include_deleted: bool) -> Result<Option<Routine>, RoutineError> {
+fn by_id(
+    conn: &Connection,
+    id: &str,
+    include_deleted: bool,
+) -> Result<Option<Routine>, RoutineError> {
     let sql = if include_deleted {
         format!("SELECT {SELECT_COLS} FROM routines WHERE id = ?1")
     } else {
@@ -162,7 +166,9 @@ pub fn list(
         "SELECT {SELECT_COLS} FROM routines WHERE member_id IS NULL AND deleted_at IS NULL \
          ORDER BY start_minute ASC, kind ASC"
     );
-    let mut stmt = conn.prepare(&family_sql).map_err(|_| RoutineError::DbError)?;
+    let mut stmt = conn
+        .prepare(&family_sql)
+        .map_err(|_| RoutineError::DbError)?;
     let family: Vec<Routine> = stmt
         .query_map([], row_to_routine)
         .map_err(|_| RoutineError::DbError)?
@@ -174,7 +180,9 @@ pub fn list(
         "SELECT {SELECT_COLS} FROM routines WHERE member_id = ?1 AND deleted_at IS NULL \
          ORDER BY start_minute ASC, kind ASC"
     );
-    let mut stmt = conn.prepare(&personal_sql).map_err(|_| RoutineError::DbError)?;
+    let mut stmt = conn
+        .prepare(&personal_sql)
+        .map_err(|_| RoutineError::DbError)?;
     let personal: Vec<Routine> = stmt
         .query_map(params![actor_id], row_to_routine)
         .map_err(|_| RoutineError::DbError)?
@@ -197,7 +205,7 @@ pub fn list(
             overrides_family: false,
         });
     }
-    out.sort_by(|a, b| a.routine.start_minute.cmp(&b.routine.start_minute));
+    out.sort_by_key(|v| v.routine.start_minute);
     Ok(out)
 }
 

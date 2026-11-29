@@ -22,7 +22,7 @@ fn envelope_err(body: &Value) -> String {
     format!("{code}:{msg}")
 }
 
-fn data_field<'a>(body: &'a Value) -> &'a Value {
+fn data_field(body: &Value) -> &Value {
     body.get("data").unwrap_or(body)
 }
 
@@ -105,7 +105,10 @@ pub async fn album_create(name: String) -> Result<Value, String> {
         .send()
         .await
         .map_err(|e| format!("3001:{e}"))?;
-    let body = resp.json::<Value>().await.map_err(|e| format!("3003:{e}"))?;
+    let body = resp
+        .json::<Value>()
+        .await
+        .map_err(|e| format!("3003:{e}"))?;
     if body.get("error").is_some() {
         return Err(envelope_err(&body));
     }
@@ -122,7 +125,10 @@ pub async fn album_add_files(album_id: String, file_ids: Vec<String>) -> Result<
         .send()
         .await
         .map_err(|e| format!("3001:{e}"))?;
-    let body = resp.json::<Value>().await.map_err(|e| format!("3003:{e}"))?;
+    let body = resp
+        .json::<Value>()
+        .await
+        .map_err(|e| format!("3003:{e}"))?;
     if body.get("error").is_some() {
         return Err(envelope_err(&body));
     }

@@ -3,7 +3,7 @@ use std::cell::RefCell;
 
 use relax_client::store::{Change, NewOp, Store};
 use relax_client::sync::{
-    enqueue, pending_count, push_outbox, run_cycle, apply_pull_page, FailReason, SyncState,
+    apply_pull_page, enqueue, pending_count, push_outbox, run_cycle, FailReason, SyncState,
 };
 use serde_json::json;
 
@@ -122,9 +122,16 @@ fn illegal_state_transitions_are_rejected() {
         })
     );
     let mut blocked = SyncState::Blocked { code: 3003 };
-    assert!(blocked.transition(SyncState::Pushing { sent: 0, failed: 0 }).is_err());
+    assert!(blocked
+        .transition(SyncState::Pushing { sent: 0, failed: 0 })
+        .is_err());
     // 网络类可进 Backoff，到点回 Idle。
     let mut idle = SyncState::Idle;
-    assert!(idle.transition(SyncState::Backoff { until_ms: 1000, reason: FailReason::Network }).is_ok());
+    assert!(idle
+        .transition(SyncState::Backoff {
+            until_ms: 1000,
+            reason: FailReason::Network
+        })
+        .is_ok());
     assert!(idle.transition(SyncState::Idle).is_ok());
 }

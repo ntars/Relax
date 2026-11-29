@@ -12,7 +12,9 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 
 /// 校验 64 位小写十六进制 sha256 格式（契约 pattern ^[0-9a-f]{64}$）。
 pub fn is_sha256_hex(s: &str) -> bool {
-    s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+    s.len() == 64
+        && s.bytes()
+            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
 }
 
 /// storagePath 只能由服务端生成：`files/<yyyy>/<mm>/<fileId>.bin`。
@@ -24,8 +26,10 @@ pub fn storage_path(file_id: &str, now: &str) -> Result<String, FileError> {
     // now = "2026-01-03T08:00:00Z" → yyyy=2026, mm=01
     let yyyy = &now[0..4];
     let mm = &now[5..7];
-    if !yyyy.bytes().all(|b| b.is_ascii_digit()) || now.as_bytes().get(4) != Some(&b'-')
-        || !mm.bytes().all(|b| b.is_ascii_digit()) || now.as_bytes().get(7) != Some(&b'-')
+    if !yyyy.bytes().all(|b| b.is_ascii_digit())
+        || now.as_bytes().get(4) != Some(&b'-')
+        || !mm.bytes().all(|b| b.is_ascii_digit())
+        || now.as_bytes().get(7) != Some(&b'-')
     {
         return Err(FileError::InvalidParam);
     }
@@ -67,14 +71,18 @@ pub fn all_chunks_received(received: &[u32], total: u32) -> bool {
     let mut sorted = received.to_vec();
     sorted.sort_unstable();
     sorted.dedup();
-    sorted.len() == total as usize && sorted.first().copied().unwrap_or(1) == 0
+    sorted.len() == total as usize
+        && sorted.first().copied().unwrap_or(1) == 0
         && sorted.last().copied() == total.checked_sub(1)
 }
 
 /// 解析 HTTP Range 头（支持 `bytes=start-end` / `bytes=start-` / `bytes=-suffix`）。
 /// 越界/clamp 到 [0,size)；非法 → 2002。
 pub fn parse_range(header: &str, size: u64) -> Result<RangeSpec, FileError> {
-    let value = header.strip_prefix("bytes=").ok_or(FileError::InvalidParam)?.trim();
+    let value = header
+        .strip_prefix("bytes=")
+        .ok_or(FileError::InvalidParam)?
+        .trim();
     if size == 0 {
         return Err(FileError::InvalidParam);
     }
@@ -82,7 +90,9 @@ pub fn parse_range(header: &str, size: u64) -> Result<RangeSpec, FileError> {
         if s.is_empty() {
             // suffix: bytes=-N → 最后 N 字节
             let n: u64 = e.parse().map_err(|_| FileError::InvalidParam)?;
-            if n == 0 { return Err(FileError::InvalidParam); }
+            if n == 0 {
+                return Err(FileError::InvalidParam);
+            }
             (size.saturating_sub(n), size - 1)
         } else {
             let s: u64 = s.parse().map_err(|_| FileError::InvalidParam)?;
@@ -99,12 +109,18 @@ pub fn parse_range(header: &str, size: u64) -> Result<RangeSpec, FileError> {
     if start > end || start >= size {
         return Err(FileError::InvalidParam);
     }
-    Ok(RangeSpec { start, end: end.min(size - 1) })
+    Ok(RangeSpec {
+        start,
+        end: end.min(size - 1),
+    })
 }
 
 /// 由 mime 推断是否图片（缩略图任务只对图片尝试；非图片直接 cosmetic 降级）。
 pub fn is_image_mime(mime: &str) -> bool {
-    matches!(mime.to_ascii_lowercase().as_str(), "image/jpeg" | "image/png" | "image/webp" | "image/gif")
+    matches!(
+        mime.to_ascii_lowercase().as_str(),
+        "image/jpeg" | "image/png" | "image/webp" | "image/gif"
+    )
 }
 
 /// 以服务端为准的 mime 推断：客户端声明仅作提示（手册 3.7）。
@@ -129,7 +145,10 @@ mod tests {
     #[test]
     fn sha256_and_format() {
         let h = sha256_hex(b"abc");
-        assert_eq!(h, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        assert_eq!(
+            h,
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
         assert!(is_sha256_hex(&h));
         assert!(!is_sha256_hex("ABC"));
         assert!(!is_sha256_hex(&h.to_uppercase()));
@@ -162,10 +181,28 @@ mod tests {
 
     #[test]
     fn range_parsing() {
-        assert_eq!(parse_range("bytes=0-99", 1000).unwrap(), RangeSpec { start: 0, end: 99 });
-        assert_eq!(parse_range("bytes=100-", 1000).unwrap(), RangeSpec { start: 100, end: 999 });
-        assert_eq!(parse_range("bytes=-100", 1000).unwrap(), RangeSpec { start: 900, end: 999 });
-        assert_eq!(parse_range("bytes=0-99999", 1000).unwrap(), RangeSpec { start: 0, end: 999 });
+        assert_eq!(
+            parse_range("bytes=0-99", 1000).unwrap(),
+            RangeSpec { start: 0, end: 99 }
+        );
+        assert_eq!(
+            parse_range("bytes=100-", 1000).unwrap(),
+            RangeSpec {
+                start: 100,
+                end: 999
+            }
+        );
+        assert_eq!(
+            parse_range("bytes=-100", 1000).unwrap(),
+            RangeSpec {
+                start: 900,
+                end: 999
+            }
+        );
+        assert_eq!(
+            parse_range("bytes=0-99999", 1000).unwrap(),
+            RangeSpec { start: 0, end: 999 }
+        );
         assert!(parse_range("bytes=abc", 1000).is_err());
         assert!(parse_range("bytes=1000-", 1000).is_err());
         assert!(parse_range("items=0-1", 1000).is_err());
@@ -173,7 +210,10 @@ mod tests {
 
     #[test]
     fn mime_and_image() {
-        assert_eq!(normalize_mime("a.JPG", "application/octet-stream"), "image/jpeg");
+        assert_eq!(
+            normalize_mime("a.JPG", "application/octet-stream"),
+            "image/jpeg"
+        );
         assert_eq!(normalize_mime("a.xyz", "Image/PNG"), "image/png");
         assert!(is_image_mime("image/jpeg"));
         assert!(!is_image_mime("application/pdf"));

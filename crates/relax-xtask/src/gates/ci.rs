@@ -1,8 +1,9 @@
-//! 渐进式 ci 编排：尚未建成的闸门记 SKIP 并逐条打印；遇首个 FAIL 即停；--strict 下 SKIP 判红。
+//! 渐进式 ci 编排：逐条打印闸门结论；遇首个 FAIL 即停；--strict 下任何 SKIP 判红。
+//! 十闸门全部建成（含 fmt/clippy/test 三实跑闸门），正常路径无 SKIP。
 
 use super::{
-    check_docs, check_gen, check_no_skips, check_size, check_ui, check_version, validate,
-    GateResult, Outcome,
+    check_clippy, check_docs, check_fmt, check_gen, check_no_skips, check_size, check_test,
+    check_ui, check_version, validate, GateResult, Outcome,
 };
 use crate::Exit;
 
@@ -21,9 +22,9 @@ pub fn run_ci(strict: bool) -> Exit {
         ("check-no-skips", check_no_skips),
     ];
     gates.extend([
-        ("fmt", not_built as fn() -> GateResult),
-        ("clippy", not_built),
-        ("test", not_built),
+        ("fmt", check_fmt as fn() -> GateResult),
+        ("clippy", check_clippy),
+        ("test", check_test),
     ]);
 
     let mut skips = 0;
@@ -49,8 +50,4 @@ pub fn run_ci(strict: bool) -> Exit {
     }
     println!("渐进式 ci 完成");
     Exit::Ok
-}
-
-fn not_built() -> GateResult {
-    GateResult::skip("闸门尚未建成，后续卡片实现")
 }
