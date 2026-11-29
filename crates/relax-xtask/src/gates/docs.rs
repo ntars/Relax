@@ -1,12 +1,34 @@
 //! check-docs：文档计数守卫（手册 8.7）。
 //! 让 10 个数字从机器真相算出来，再与正文 8.7 表比对；只改一边必然红。
+//!
+//! 手册唯一定位：`/Users/ntars/Temp/开发手册/Relax-开发手册.md`（仓库内不留副本）。
+//! 可用 `RELAX_MANUAL` 环境变量覆盖，便于换机或临时验证。
 
 use super::{root, GateResult};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+/// 手册唯一真源路径。仓库内**不再**保留副本，避免两份并行漂移。
+pub(crate) fn manual_path() -> PathBuf {
+    if let Ok(p) = std::env::var("RELAX_MANUAL") {
+        if !p.is_empty() {
+            return PathBuf::from(p);
+        }
+    }
+    PathBuf::from("/Users/ntars/Temp/开发手册/Relax-开发手册.md")
+}
 
 pub fn check_docs() -> GateResult {
-    let text = fs::read_to_string(root().join("开发手册.md")).unwrap_or_default();
+    let path = manual_path();
+    let text = match fs::read_to_string(&path) {
+        Ok(t) => t,
+        Err(e) => {
+            return GateResult::fail(format!(
+                "读不到唯一真源手册 {}：{e}\n  用 RELAX_MANUAL=<path> 指定正确位置",
+                path.display()
+            ))
+        }
+    };
     let lines: Vec<&str> = text.lines().collect();
     let claims = doc_claims(&lines);
     let machine = machine_numbers(&lines);
@@ -96,7 +118,8 @@ fn machine_numbers(lines: &[&str]) -> Vec<Vec<String>> {
         &["### 19.2"],
     ))
     .to_string()]);
-    v.push(task_cards(section_range(lines, "### 9.1", &["### 9.9"])));
+    // 任务卡只数 §9 顶部那张表（M0–M7 的 auto 卡已全部完成并移除，只剩人工卡）。
+    v.push(task_cards(section_range(lines, "## 9.", &["### 9.1"])));
     v.push(vec![
         count_glob(&root().join("migrations"), "sql").to_string()
     ]);
