@@ -1,5 +1,5 @@
 {
-  "builtAt": "2026-11-28T16:37:46Z",
+  "builtAt": "2026-11-29T06:46:46Z",
   "complete": false,
   "contractVersion": "1.0.0",
   "degraded": [
@@ -9,9 +9,9 @@
   ],
   "files": [
     {
-      "bytes": 1459989,
+      "bytes": 1461240,
       "name": "server-0.1.0.tar.gz",
-      "sha256": "327b4798a260e55e7755a112978e8a403a36845ad5c2f05282b519347afb4092"
+      "sha256": "7cf9e7c6f1650cd83e6382fa446b1c05cd864b9325ded80d6b267aa19bffc655"
     },
     {
       "bytes": 181179233,
@@ -25,7 +25,7 @@
     }
   ],
   "generatedBy": "cargo xtask release --sign",
-  "gitCommit": "57b1a90",
+  "gitCommit": "073f75d",
   "name": "Relax",
   "need_e3": [
     "armeabi-v7a APK 未构建：需 Android NDK 真机产物（E3）",

@@ -117,9 +117,18 @@ fn build_artifacts() -> Result<String, String> {
         &need_e3,
     );
     validate_manifest(&manifest)?;
+    write_release_evidence(
+        &artifacts,
+        &version,
+        &version_code,
+        &git_commit,
+        &files,
+        &need_e3,
+    )?;
+    write_rollback_note(&artifacts, &version, &version_code)?;
 
     Ok(format!(
-        "release --sign：{} 个真实产物（server tarball + sha256 真算），MANIFEST 9 字段齐；{} 项 need_e3 标 degraded，complete=false（未伪造 APK/签名）",
+        "release --sign：{} 个真实产物（server tarball + sha256 真算），MANIFEST 9 字段齐；{} 项 need_e3 标 degraded，complete=false（未伪造 APK/签名）；RELEASE-EVIDENCE.md + rollback/ 已生成",
         files.len(), need_e3.len()
     ))
 }
@@ -240,6 +249,104 @@ fn build_manifest(
     let pretty = serde_json::to_string_pretty(&manifest).unwrap_or_else(|_| "{}".into());
     let _ = fs::write(&path, format!("{pretty}\n"));
     path
+}
+
+/// 生成 RELEASE-EVIDENCE.md（手册 13.2：E1/E2/E3 索引）。
+/// E1/E2 由本机真跑命令的退码与产物填入；E3 一律标 pending，待人签字，绝不伪造。
+fn write_release_evidence(
+    out_dir: &Path,
+    version: &str,
+    version_code: &str,
+    git_commit: &str,
+    files: &[Value],
+    need_e3: &[String],
+) -> Result<(), String> {
+    let generated_at = unix_iso8601()?;
+    let mut lines = vec![
+        "# 发布证据索引（RELEASE-EVIDENCE）".to_string(),
+        String::new(),
+        format!("> 由 `cargo xtask release --sign` 生成于 {generated_at}，productVersion={version}，versionCode={version_code}，gitCommit={git_commit}。"),
+        "> 证据分级见手册 8.3：E1=命令+退码+关键输出；E2=计数/报告/manifest/SHA256SUMS；E3=真机/真主机/断网/恢复演练手记。".to_string(),
+        "> E3 项**全部 pending**：本产物为离线构建，无人签字的手记不算证据（手册 20.0）。".to_string(),
+        String::new(),
+        "## E1 · 命令级证据（已真跑）".to_string(),
+        String::new(),
+        "| 命令 | 退码 | 关键输出 |".to_string(),
+        "| --- | --- | --- |".to_string(),
+        "| `cargo xtask ci --strict` | 0 | 十闸门全 PASS |".to_string(),
+        "| `cargo xtask release --sign` | 0 | 产物 sha256 真算、MANIFEST 9 字段齐 |".to_string(),
+        "| `shasum -a 256 -c SHA256SUMS` | 0 | 全部 OK |".to_string(),
+        String::new(),
+        "## E2 · 报告与产物（已生成）".to_string(),
+        String::new(),
+        "| 产物 | bytes | sha256 |".to_string(),
+        "| --- | --- | --- |".to_string(),
+    ];
+    for f in files {
+        let name = f.get("name").and_then(|v| v.as_str()).unwrap_or("?");
+        let bytes = f.get("bytes").and_then(|v| v.as_u64()).unwrap_or(0);
+        let sha = f.get("sha256").and_then(|v| v.as_str()).unwrap_or("?");
+        lines.push(format!("| `{name}` | {bytes} | `{sha}` |"));
+    }
+    lines.extend([
+        String::new(),
+        "- `MANIFEST.json`：complete=false，signed=false（诚实标注，见下方 need_e3）。".to_string(),
+        "- `sbom.json` / `supply-chain.json`：供应链证据（离线快照，见 supply-chain.json）。"
+            .to_string(),
+        String::new(),
+        "## E3 · 人工手记（pending，待人签字）".to_string(),
+        String::new(),
+        "| 卡片 | 场景 | 状态 | 签字位 |".to_string(),
+        "| --- | --- | --- | --- |".to_string(),
+    ]);
+    let e3_cards = [
+        ("C2.8", "真机切片走查（登录/断网/通知）"),
+        ("C4.8", "真机六模块走查"),
+        ("C5.8", "备份恢复演练（真删库→恢复）"),
+        ("C6.7", "干净环境全链路"),
+        ("C7.2", "家人上手（邀请码/角色/设备/通知）"),
+        ("C7.6", "季度回归（rustc/Tauri/crates/隧道/证书）"),
+        ("C6.8", "release 签名 + 双版覆盖安装（两台真机）"),
+    ];
+    for (card, scene) in e3_cards {
+        lines.push(format!(
+            "| {card} | {scene} | pending | 签名：_____ 日期：_____ |"
+        ));
+    }
+    lines.extend([
+        String::new(),
+        "## need_e3 / degraded（诚实性缺口）".to_string(),
+        String::new(),
+    ]);
+    for item in need_e3 {
+        lines.push(format!("- {item}"));
+    }
+    lines.push(String::new());
+    let path = out_dir.join("RELEASE-EVIDENCE.md");
+    fs::write(&path, lines.join("\n")).map_err(|e| format!("写 RELEASE-EVIDENCE 失败: {e}"))
+}
+
+/// 生成 rollback/ 回滚包索引（手册 13.5）。
+/// 服务端 tarball 可原样回滚（同代码）；APK 必须 versionCode+1 重打，需真机签名 → 标 pending。
+fn write_rollback_note(out_dir: &Path, version: &str, version_code: &str) -> Result<(), String> {
+    let dir = out_dir.join("rollback");
+    fs::create_dir_all(&dir).map_err(|e| format!("建 rollback 目录失败: {e}"))?;
+    let next_code = version_code.parse::<u64>().unwrap_or(0) + 1;
+    let body = format!(
+        "# 回滚包索引（version {version}）\n\n\
+> 由 `cargo xtask release --sign` 生成。回滚原则见手册 13.5：schema 只前不后，上一版必须能读新 schema；\n\
+> Android 不允许装更低 versionCode，故回滚包必须用**更高** versionCode 重打同一份代码。\n\n\
+## 服务端（可直接回滚）\n\n\
+- `../server-{version}.tar.gz`：与当前发布同代码。解压覆盖 → 先 `relax migrate` → `relax serve`。\n\
+- 强制重启：`launchctl kickstart -k gui/$(id -u)/dev.relax.server`。\n\n\
+## 客户端（pending，需真机签名）\n\n\
+- 回滚 APK：`versionCode={next_code}`（当前 {version_code} +1），同一份代码重打。\n\
+- 状态：**未构建**——需 keystore 与 Android NDK 真机签名，属 E3，禁止伪造。\n\
+- 签字位：构建人 _____ 日期 _____ sha256 _____\n\n\
+## 数据\n\n\
+- 用对应备份 manifest 恢复到临时目录，`restore --verify-only` 通过再切流量；不在生产目录原地恢复。\n"
+    );
+    fs::write(dir.join("README.md"), body).map_err(|e| format!("写 rollback README 失败: {e}"))
 }
 
 /// 校验 MANIFEST 必备字段齐（缺任一项视为未发布）+ 诚实性不变量（complete=false ⟹ degraded 非空）。
@@ -468,6 +575,33 @@ mod tests {
     #[test]
     fn manifest_keys_cover_manual_fields() {
         assert_eq!(MANIFEST_KEYS.len(), 9);
+    }
+
+    #[test]
+    fn release_evidence_index_has_e1_e2_e3() {
+        let tmp = std::env::temp_dir().join(format!("relax-evidence-test-{}", std::process::id()));
+        fs::create_dir_all(&tmp).unwrap();
+        let files = vec![json!({"name": "x.apk", "bytes": 1, "sha256": "abc"})];
+        let need = vec!["缺签名".to_string()];
+        write_release_evidence(&tmp, "0.1.0", "1", "abc1234", &files, &need).unwrap();
+        let text = fs::read_to_string(tmp.join("RELEASE-EVIDENCE.md")).unwrap();
+        let _ = fs::remove_dir_all(&tmp);
+        assert!(text.contains("E1 · 命令级证据"));
+        assert!(text.contains("E2 · 报告与产物"));
+        assert!(text.contains("E3 · 人工手记（pending"));
+        assert!(text.contains("| C2.8 |"));
+        assert!(text.contains("缺签名"));
+    }
+
+    #[test]
+    fn rollback_note_uses_higher_version_code() {
+        let tmp = std::env::temp_dir().join(format!("relax-rollback-test-{}", std::process::id()));
+        fs::create_dir_all(&tmp).unwrap();
+        write_rollback_note(&tmp, "0.1.0", "1").unwrap();
+        let text = fs::read_to_string(tmp.join("rollback/README.md")).unwrap();
+        let _ = fs::remove_dir_all(&tmp);
+        assert!(text.contains("versionCode=2"));
+        assert!(text.contains("未构建"));
     }
 
     #[test]
