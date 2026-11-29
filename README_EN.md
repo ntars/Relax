@@ -480,3 +480,14 @@ The whole repository is MIT: code, docs and contracts alike. See [LICENSE](./LIC
 Third-party dependencies are all MIT / Apache-2.0 / BSD / ISC / Unicode-3.0. Full details and trademark notices are in [NOTICE](./NOTICE).
 
 **This chapter does not replace the NOTICE file.**
+
+---
+
+## Related Files
+
+- Changelog: [`CHANGELOG.md`](./CHANGELOG.md)
+- Security policy, CSP and threat model: [`docs/CSP.md`](./docs/CSP.md)
+- Gatekeeping rules (must pass before merge): [`docs/gatekeeping.md`](./docs/gatekeeping.md)
+- Manual cards (step-by-step guide for users): [`docs/manual-cards.md`](./docs/manual-cards.md)
+- Licence: [`LICENSE`](./LICENSE) · Third-party components: [`THIRD-PARTY.md`](./THIRD-PARTY.md)
+- Chinese version: [`README.md`](./README.md)
