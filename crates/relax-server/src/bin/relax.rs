@@ -6,6 +6,8 @@ use relax_server::migrate::migrate;
 use relax_server::modules::restore::{self as restore_mod, RestoreError};
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::sync::Arc;
+use tokio::sync::RwLock;
 
 fn main() {
     let code = run(std::env::args().skip(1).collect());
@@ -186,7 +188,9 @@ fn cmd_doctor(args: &[String]) -> u8 {
 }
 
 fn cmd_serve(args: &[String]) -> u8 {
-    // 手册要求：默认仅回环地址，禁止硬编码 0.0.0.0；监听地址/端口可配。
+    // 手册 6.3 / 18.3：默认 TLS 终止在 relax serve，8443；仅回环，拒绝 0.0.0.0/::。
+    // --insecure-http 仅供 127.0.0.1 调试明文，打印警告。
+    let insecure = has_flag(args, "--insecure-http");
     let host = match opt_value(args, "--host") {
         Ok(Some(v)) => v.to_string(),
         Ok(None) => "127.0.0.1".to_string(),
@@ -203,7 +207,13 @@ fn cmd_serve(args: &[String]) -> u8 {
                 return 2;
             }
         },
-        Ok(None) => 3000,
+        Ok(None) => {
+            if insecure {
+                3000
+            } else {
+                8443
+            }
+        }
         Err(e) => {
             eprintln!("{}", e);
             return 2;
@@ -220,8 +230,49 @@ fn cmd_serve(args: &[String]) -> u8 {
             return 2;
         }
     };
-    eprintln!("serve：监听 {}（HTTP，TLS 由后续卡片接入）", addr);
-    3 // 能力尚未实现 → exit 3
+
+    let cert_dir = opt_value(args, "--cert-dir")
+        .ok()
+        .flatten()
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("deploy/certs"));
+    let tls_paths = if insecure {
+        eprintln!("警告：--insecure-http 明文模式，仅供 127.0.0.1 本机调试，不得对外暴露");
+        None
+    } else {
+        Some((cert_dir.join("server.pem"), cert_dir.join("server.key")))
+    };
+
+    // 装配最小 AppState：版本从 workspace 包版本取。
+    let state = relax_server::AppState {
+        app_info: Arc::new(RwLock::new(relax_server::AppInfo {
+            version: env!("CARGO_PKG_VERSION").to_string(),
+        })),
+    };
+
+    let runtime = match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(rt) => rt,
+        Err(e) => {
+            eprintln!("运行时构建失败: {e}");
+            return 6;
+        }
+    };
+    let paths = tls_paths.as_ref().map(|(c, k)| (c.as_path(), k.as_path()));
+    match runtime.block_on(relax_server::serve::run(addr, state, paths, insecure)) {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("serve 失败: {e}");
+            match e {
+                relax_server::ServeError::MissingCert(_) | relax_server::ServeError::BadCert(_) => {
+                    5
+                }
+                relax_server::ServeError::Bind(_) => 6,
+            }
+        }
+    }
 }
 
 fn has_flag(args: &[String], flag: &str) -> bool {
@@ -334,7 +385,8 @@ fn print_usage() {
     println!("  relax gen-cert --out DIR [--san HOST ...] [--days N]   生成私有 CA 与叶证书");
     println!("  relax migrate [--db PATH]                             运行数据库迁移");
     println!("  relax doctor                                          检查运行环境");
-    println!("  relax serve [--host 127.0.0.1] [--port 3000]          启动服务");
+    println!("  relax serve [--host 127.0.0.1] [--port 8443] [--cert-dir DIR]  启动 HTTPS 服务");
+    println!("  relax serve --insecure-http [--host 127.0.0.1] [--port 3000]     仅本机明文调试");
     println!("  relax backup --out DIR [--offsite]                      备份并出报告");
     println!("  relax restore --manifest F [--target DIR] [--verify-only]  恢复/仅校验");
     println!();

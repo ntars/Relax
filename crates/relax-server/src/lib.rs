@@ -11,12 +11,14 @@ pub mod migrate;
 pub mod modules;
 pub mod realtime;
 pub mod routes;
+pub mod serve;
 pub mod state;
 
 pub use app::app;
 pub use common::{err_envelope, ok_envelope, AppError, TraceId};
 pub use migrate::{checksum, migrate, schema_version, MigrateError, MigrateOutcome};
 pub use routes::router;
+pub use serve::ServeError;
 pub use state::{AppInfo, AppState};
 
 #[cfg(test)]
