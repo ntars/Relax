@@ -119,12 +119,14 @@ cargo build --release
 cargo run --release -p relax-server --bin relax -- serve
 ```
 
-服务端默认监听 `127.0.0.1:3000`（拒绝 `0.0.0.0`/`::` 裸绑），数据写入 `data/relax.db`。健康检查：
+服务端默认以 **HTTPS** 监听 `127.0.0.1:8443`（TLS 终止在 `relax serve`，证书取 `deploy/certs/server.pem` + `server.key`，见 [证书](#证书)）；拒绝 `0.0.0.0`/`::` 裸绑。缺证书时退出码 5，需先 `gen-cert`。数据写入 `data/relax.db`。健康检查：
 
 ```bash
-curl -s http://127.0.0.1:3000/api/v1/health
+curl -sk https://127.0.0.1:8443/api/v1/health
 # ok
 ```
+
+> 仅本机明文调试可用 `--insecure-http`（默认端口变 3000，打印警告），**不得对外暴露**。
 
 运行自检（12 项，退出码 0 全绿 / 1 有红项 / 5 缺依赖）：
 
@@ -157,10 +159,13 @@ bash deploy/launchd/uninstall.sh
 ### 服务端（手动前台）
 
 ```bash
-cargo run --release -p relax-server --bin relax -- serve --host 127.0.0.1 --port 3000
+# HTTPS（默认）：先备好 deploy/certs/server.pem + server.key
+cargo run --release -p relax-server --bin relax -- serve --host 127.0.0.1 --port 8443
+# 本机明文调试（不对外）：
+cargo run --release -p relax-server --bin relax -- serve --insecure-http --host 127.0.0.1 --port 3000
 ```
 
-数据库迁移由 `relax migrate [--db PATH]` 执行；`relax serve` 启动时会确保 schema 就绪。
+数据库迁移由 `relax migrate [--db PATH]` 执行；`relax serve` 启动时会确保 schema 就绪。退出码：0 正常 / 2 参数错 / 5 缺证书 / 6 绑定失败。
 
 ### Android 客户端
 
