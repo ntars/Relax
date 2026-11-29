@@ -75,7 +75,7 @@ Target capabilities; **none are implemented at scaffold stage**:
 - **Value**: family photos and conversations should not become a cloud provider's asset.
 - **Implementation**: `crates/relax-server` runs axum + tokio in one process with a single `tokio-rusqlite` writer; data lives under local `data/`.
 - **Difference**: no object storage or managed database; a backup is a directory copy plus a manifest.
-- **Evidence**: architecture in `Relax-开发手册.md` section 2.1; envelope and error codes in `contracts/`.
+- **Evidence**: architecture in section 2.1 of the development manual (single source: `/Users/ntars/Temp/开发手册/Relax-开发手册.md`); envelope and error codes in `contracts/`.
 
 ### Five locks keeping logic in Rust
 
@@ -264,7 +264,7 @@ Not supported: iOS, public multi-tenant hosting, horizontally scaled clusters.
 
 | Issue | Scope | Workaround | Tracker |
 | --- | --- | --- | --- |
-| Business loop incomplete | All modules | Use the routes that exist; the rest is tracked in the roadmap | [开发手册.md](开发手册.md) |
+| Business loop incomplete | All modules | Use the routes that exist; the rest is tracked in the roadmap | Development manual (outside the repo): `/Users/ntars/Temp/开发手册/Relax-开发手册.md` |
 
 **Current limitations**: the server route skeletons for authentication, sync, chat, announcements, news, schedules, files, photos, routines and audit are in place, but the business loop is unfinished; the Android client is unreleased, there is no APK, and no real-device acceptance has been done.
 

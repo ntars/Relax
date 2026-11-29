@@ -11,7 +11,7 @@
   ],
   "env": {
     "bench": "crates/relax-server/benches/perf_bench.rs",
-    "captured_at_unix": 1795882487,
+    "captured_at_unix": 1795967157,
     "profile": "release",
     "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
     "seed_rows": 50000,
@@ -70,28 +70,28 @@
       "key": "read_p95_ms",
       "label": "读 P95（5万行 list 20条）",
       "status": "pass",
-      "value_ms": 0.009
+      "value_ms": 0.027
     },
     {
       "budget_ms": 300.0,
       "key": "write_p95_ms",
       "label": "写 P95（含事务+applied_ops）",
       "status": "pass",
-      "value_ms": 0.027
+      "value_ms": 0.022
     },
     {
       "budget_ms": 2000.0,
       "key": "push_200_ms",
       "label": "push 200 ops",
       "status": "pass",
-      "value_ms": 2.504
+      "value_ms": 2.572
     },
     {
       "budget_ms": 3000.0,
       "key": "pull_1000_ms",
       "label": "pull 1000 changes（200×5页）",
       "status": "pass",
-      "value_ms": 3.357
+      "value_ms": 3.027
     }
   ]
 }
