@@ -480,3 +480,14 @@ Licenses are layered by directory: code under Apache-2.0, docs and contracts und
 Third-party dependencies are all MIT / Apache-2.0 / BSD / ISC / Unicode-3.0. Full details and trademark notices are in [NOTICE](./NOTICE).
 
 **This chapter does not replace the NOTICE file.**
+
+---
+
+## Related Files
+
+- Changelog: [`CHANGELOG.md`](./CHANGELOG.md)
+- Security policy, CSP and threat model: [`docs/CSP.md`](./docs/CSP.md)
+- Gatekeeping rules (must pass before merge): [`docs/gatekeeping.md`](./docs/gatekeeping.md)
+- Manual cards (step-by-step guide for users): [`docs/manual-cards.md`](./docs/manual-cards.md)
+- Licence layering and routing: [`LICENSING.md`](./LICENSING.md) · Third-party components: [`NOTICE`](./NOTICE)
+- Chinese version: [`README.md`](./README.md)

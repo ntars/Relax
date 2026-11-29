@@ -566,3 +566,14 @@ Copyright © 2026 星玖工作室 Ntarstudio. Licensed under Apache-2.0 / MIT.
 ## 二十、NOTICE 合规声明
 
 第三方依赖均为 MIT / Apache-2.0 / BSD / ISC / Unicode-3.0，明细与商标声明见 [NOTICE](./NOTICE)。
+
+---
+
+## 相关文件
+
+- 变更记录：[`CHANGELOG.md`](./CHANGELOG.md)
+- 安全策略 CSP 与威胁模型：[`docs/CSP.md`](./docs/CSP.md)
+- 门禁规则（合入前必过项）：[`docs/gatekeeping.md`](./docs/gatekeeping.md)
+- 手册卡片（面向使用者的分步指引）：[`docs/manual-cards.md`](./docs/manual-cards.md)
+- 许可分层路由：[`LICENSING.md`](./LICENSING.md) · 第三方组件：[`NOTICE`](./NOTICE)
+- English version: [`README_EN.md`](./README_EN.md)
