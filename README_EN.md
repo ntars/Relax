@@ -2,7 +2,7 @@
 
 # Relax
 
-**Description**: `悠然 Relax：面向家庭的聊天、日程、相册与网盘——装在家中常开的电脑上，每位家庭成员用手机接入，消息、照片、日程与文件只存在这台电脑里，不经过任何云。 | Relax: chat, calendar, albums and file storage for the household — runs on the always-on home computer, every family member joins from a phone, nothing goes through a cloud.`
+**Description**: `悠然 Relax：面向家庭的聊天、日程、相册与网盘——装在常开的家用电脑或 NAS 上，每位成员用手机接入，消息、照片、日程与文件只存在这台机器里，不经过任何云。 | Relax: chat, calendar, albums and files for the household, self-hosted on your own computer with no cloud involved.`
 
 **Topics**: `android` `axum` `calendar` `family` `family-chat` `file-sharing` `home-cloud` `home-server` `household` `instant-messaging` `local-first` `nas-alternative` `no-cloud` `photo-album` `privacy` `react` `rust` `self-hosted` `sqlite` `tauri`
 

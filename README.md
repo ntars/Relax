@@ -2,7 +2,7 @@
 
 # 悠然 Relax
 
-**仓库描述**：`悠然 Relax：面向家庭的聊天、日程、相册与网盘——装在家中常开的电脑上，每位家庭成员用手机接入，消息、照片、日程与文件只存在这台电脑里，不经过任何云。 | Relax: chat, calendar, albums and file storage for the household — runs on the always-on home computer, every family member joins from a phone, nothing goes through a cloud.`
+**仓库描述**：`悠然 Relax：面向家庭的聊天、日程、相册与网盘——装在常开的家用电脑或 NAS 上，每位成员用手机接入，消息、照片、日程与文件只存在这台机器里，不经过任何云。 | Relax: chat, calendar, albums and files for the household, self-hosted on your own computer with no cloud involved.`
 
 **话题标签**（20 个，仅英文）： `android`、`axum`、`calendar`、`family`、`family-chat`、`file-sharing`、`home-cloud`、`home-server`、`household`、`instant-messaging`、`local-first`、`nas-alternative`、`no-cloud`、`photo-album`、`privacy`、`react`、`rust`、`self-hosted`、`sqlite`、`tauri`
 
@@ -381,7 +381,7 @@ SSE（Server-Sent Events）。断线重连后触发一次全量同步；游标�
 
 ## 十一、目录结构
 
-```
+```text
 Relax/
 ├── crates/                     六个 crate
 │   ├── relax-core/             领域模型：日历、农历、RRULE、校验、报表
@@ -507,7 +507,7 @@ A：属 E3 人工卡，按附录 C/D 走查并计时，写进 `artefacts/BASELIN
 
 报障时请复制下面模板并填全：
 
-```
+```text
 【缺陷分级】S0 / S1 / S2 / S3
 【1. doctor 报告】relax doctor --json 的完整输出（含 ok/complete/degraded、版本、依赖状态、证书天数）
 【2. 版本与追踪】traceId = ______；出错时刻 = ______；客户端版本 = ______；服务端版本 = ______
