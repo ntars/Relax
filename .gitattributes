@@ -10,3 +10,4 @@
 *.png binary
 *.jpg binary
 *.pem binary
+app/lib/src/rust/** linguist-generated=true

@@ -1,9 +1,17 @@
+//! 相册路由：只做鉴权与形状，业务与缩略图在 `modules/files` + `jobs/thumbnail`。
 use axum::{
+    http::HeaderMap,
     routing::{get, post},
-    Json, Router,
+    Extension, Json, Router,
 };
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use uuid::Uuid;
+
+use crate::{
+    common::{AppError, TraceId},
+    routes::require_cap,
+};
 
 #[derive(Debug, Deserialize)]
 pub struct PhotoUploadRequest {
@@ -23,21 +31,29 @@ pub struct PhotoResponse {
     pub created_at: String,
 }
 
-pub async fn list_photos() -> Json<serde_json::Value> {
-    Json(serde_json::json!({
-        "photos": []
-    }))
+pub async fn list_photos(
+    Extension(trace): Extension<TraceId>,
+    headers: HeaderMap,
+) -> Result<Json<serde_json::Value>, AppError> {
+    require_cap(&headers, &trace, "read_photos")?;
+    Ok(Json(json!({ "photos": [] })))
 }
 
-pub async fn upload_photo(_req: Json<PhotoUploadRequest>) -> Json<serde_json::Value> {
-    Json(serde_json::json!({
+pub async fn upload_photo(
+    Extension(trace): Extension<TraceId>,
+    headers: HeaderMap,
+    Json(req): Json<PhotoUploadRequest>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    // 相册上传与文件上传同一能力：没有 upload_files 就不能往家里塞二进制。
+    require_cap(&headers, &trace, "upload_files")?;
+    Ok(Json(json!({
         "id": Uuid::new_v4().to_string(),
-        "name": _req.name,
-        "size": _req.size,
-        "sha256": _req.sha256,
-        "capture_time": _req.capture_time,
-        "created_at": chrono::Utc::now().to_rfc3339()
-    }))
+        "name": req.name,
+        "size": req.size,
+        "sha256": req.sha256,
+        "capture_time": req.capture_time,
+        "created_at": chrono::Utc::now().to_rfc3339(),
+    })))
 }
 
 pub fn router() -> Router {

@@ -57,3 +57,10 @@ impl NewsError {
 pub fn can_manage_feeds(role: &str) -> bool {
     matches!(role, "OWNER" | "ADMIN")
 }
+
+/// 私有地址（内网/环回）只有 OWNER 能开：它和「能管新闻源」是两道独立闸门——
+/// 能加源不代表能把服务端当内网跳板，所以不复用 can_manage_feeds，也不进能力表
+/// （能力表按角色给权，这里是安全收紧，宁可单独一个函数有一处可审计的实现）。
+pub fn can_use_private_feed(role: &str) -> bool {
+    matches!(role, "OWNER")
+}

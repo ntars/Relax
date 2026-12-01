@@ -39,11 +39,29 @@ pub fn run_acceptance(honesty: bool) -> GateResult {
     }
 }
 
-/// 校验 contracts/error-codes.json 与 ui/src/gen/error-codes.ts 的 code/name/action/retryable 一致。
+/// 契约码在 Flutter 侧的落点：G-26 之后前端是 Dart，按"这个码归哪一层处理"登记。
+/// 未登记的码不在这里断言——它们的处理仍在 Rust 侧，Dart 只分支自己会遇到的码。
+const DART_ERROR_HOMES: [(u64, &str); 8] = [
+    (1002, "app/lib/contract/error_codes.dart"),
+    (1003, "app/lib/contract/error_codes.dart"),
+    (1005, "app/lib/contract/error_codes.dart"),
+    (1008, "app/lib/contract/error_codes.dart"),
+    (3001, "app/lib/state/chat_state.dart"),
+    (3002, "app/lib/state/chat_state.dart"),
+    (3003, "app/lib/state/chat_state.dart"),
+    (3004, "app/lib/state/chat_state.dart"),
+];
+
+/// 校验 contracts/error-codes.json 与前端生成物一致。
+/// ui/ 已删除（G-26 步骤 7）时改查 Dart 侧落点：码必须在登记的文件里出现，
+/// 覆盖面按登记数诚实报告，不假装 39 个码都在 Dart 里有分支。
 fn check_error_codes_two_ends() -> Result<String, String> {
     let json_path = root().join("contracts/error-codes.json");
     let ts_path = root().join("ui/src/gen/error-codes.ts");
     let json_text = fs::read_to_string(&json_path).map_err(|e| format!("读取契约失败: {e}"))?;
+    if !ts_path.exists() {
+        return check_error_codes_dart(&json_text);
+    }
     let ts_text = fs::read_to_string(&ts_path).map_err(|e| format!("读取生成 TS 失败: {e}"))?;
 
     let contract: serde_json::Value =
@@ -89,6 +107,45 @@ fn check_error_codes_two_ends() -> Result<String, String> {
     } else {
         Err(format!(
             "错误码两端语义不一致:\n    {}",
+            mismatches.join("\n    ")
+        ))
+    }
+}
+
+/// Dart 侧落点校验：登记的每个码都必须出现在它归口的文件里。
+fn check_error_codes_dart(json_text: &str) -> Result<String, String> {
+    let contract: serde_json::Value =
+        serde_json::from_str(json_text).map_err(|e| format!("解析契约 JSON 失败: {e}"))?;
+    let errors = contract
+        .get("errors")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| "契约缺 errors 数组".to_string())?;
+
+    let mut mismatches = Vec::new();
+    for (code, path) in DART_ERROR_HOMES {
+        let text =
+            fs::read_to_string(root().join(path)).map_err(|e| format!("读取 {path} 失败: {e}"))?;
+        let in_contract = errors
+            .iter()
+            .any(|e| e.get("code").and_then(|c| c.as_u64()) == Some(code));
+        if !in_contract {
+            mismatches.push(format!("{code}: 契约里没有该码，Dart 却登记了落点"));
+            continue;
+        }
+        if !text.contains(&code.to_string()) {
+            mismatches.push(format!("{code}: {path} 未出现该码"));
+        }
+    }
+
+    if mismatches.is_empty() {
+        Ok(format!(
+            "错误码两端语义一致（Dart 侧登记 {}/{} 项，其余码只在 Rust 侧分支）",
+            DART_ERROR_HOMES.len(),
+            errors.len()
+        ))
+    } else {
+        Err(format!(
+            "错误码 Dart 落点缺失:\n    {}",
             mismatches.join("\n    ")
         ))
     }

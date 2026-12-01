@@ -1,8 +1,9 @@
-//! check-version：单一版本源，四处一致（手册 2.4 / 8.7）。
+//! check-version：单一版本源，三处一致（手册 2.4 / 8.7）。
 //! apk_upgrade_check：versionCode 单调 + 双版覆盖安装静态语义（手册 13.3 / C6.3）。
-//! Cargo.toml [workspace.package].version / ui/package.json version /
-//! CHANGELOG.md 顶部 [x.y.z] / versionCode（tauri.conf.json → bundle.android.versionCode）。
-//! tauri.conf.json 不得写顶层 version（继承 Cargo）。
+//! G-26 步骤 7 之后客户端是 Flutter：版本源为
+//! Cargo.toml [workspace.package].version / app/pubspec.yaml version /
+//! CHANGELOG.md 顶部 [x.y.z] / versionCode（pubspec 的 `+N` 构建号）。
+//! `read_tauri_version` 保留为哨兵：src-tauri/ 已删，万一回归也必须立刻判红。
 
 use super::{root, GateResult};
 use std::fs;
@@ -14,14 +15,14 @@ const LAST_RELEASED_VERSION_CODE: u64 = 0;
 
 pub fn check_version() -> GateResult {
     let cargo = read_cargo_version();
-    let package = read_json_version(&root().join("ui/package.json"), "version");
+    let flutter = read_flutter_version();
     let changelog = read_changelog_version();
     let tauri = read_tauri_version();
 
     let mut problems = Vec::new();
     let sources = [
         ("Cargo.toml workspace", cargo.clone()),
-        ("ui/package.json", package.clone()),
+        ("app/pubspec.yaml", flutter.clone()),
         ("CHANGELOG.md", changelog.clone()),
     ];
     for (name, val) in sources {
@@ -76,15 +77,21 @@ fn read_cargo_version() -> Option<String> {
     None
 }
 
-fn read_json_version(path: &std::path::Path, key: &str) -> Option<String> {
-    let text = fs::read_to_string(path).ok()?;
-    let needle = format!("\"{}\"", key);
-    let pos = text.find(&needle)? + needle.len();
-    let rest = &text[pos..];
-    let colon = rest.find(':')?;
-    let value = rest[colon + 1..].trim_start().trim_start_matches('"');
-    let end = value.find('"')?;
-    Some(value[..end].to_string())
+/// Flutter 版本源：`app/pubspec.yaml` 的 `version: x.y.z+N`，取点号段与 Cargo 对齐
+/// （`+N` 是 versionCode，单独由 apk_upgrade_check 管）。
+fn read_flutter_version() -> Option<String> {
+    let text = fs::read_to_string(root().join("app/pubspec.yaml")).ok()?;
+    for line in text.lines() {
+        let Some(rest) = line.strip_prefix("version:") else {
+            continue;
+        };
+        let value = rest.trim();
+        let base = value.split('+').next().unwrap_or(value).trim();
+        if !base.is_empty() {
+            return Some(base.to_string());
+        }
+    }
+    None
 }
 
 fn read_changelog_version() -> Option<String> {
@@ -131,7 +138,7 @@ pub fn apk_upgrade_check() -> GateResult {
         Some(code) => problems.push(format!(
             "versionCode={code} 未递增（上一发布={LAST_RELEASED_VERSION_CODE}，必须更大）"
         )),
-        None => problems.push("tauri.conf.json 缺 bundle.android.versionCode 或非正整数".into()),
+        None => problems.push("app/pubspec.yaml 缺构建号 `+N` 或非正整数".into()),
     }
     if let Err(e) = check_coverage_semantics() {
         problems.push(e);
@@ -148,39 +155,31 @@ pub fn apk_upgrade_check() -> GateResult {
     }
 }
 
-/// 从 tauri.conf.json 读 bundle.android.versionCode（正整数）。
+/// versionCode 的唯一真相源是 pubspec 的构建号 `+N`（Flutter 会传给 Gradle）。
 fn read_version_code() -> Option<u64> {
-    let text = fs::read_to_string(root().join("src-tauri/tauri.conf.json")).ok()?;
-    let pos = text.find("\"versionCode\"")? + "\"versionCode\"".len();
-    let rest = &text[pos..];
-    let colon = rest.find(':')?;
-    let value: String = rest[colon + 1..]
-        .trim_start()
-        .trim_start_matches(|c: char| !c.is_ascii_digit() && c != '-')
-        .chars()
-        .take_while(|c| c.is_ascii_digit())
-        .collect();
-    value.parse().ok().filter(|n: &u64| *n > 0)
+    let text = fs::read_to_string(root().join("app/pubspec.yaml")).ok()?;
+    for line in text.lines() {
+        let Some(rest) = line.strip_prefix("version:") else {
+            continue;
+        };
+        let (_, code) = rest.trim().split_once('+')?;
+        return code.trim().parse().ok().filter(|n: &u64| *n > 0);
+    }
+    None
 }
 
 /// 双版覆盖安装必要条件：同包名、release 签名、缺 keystore fail、四键占位、密钥未入库。
 fn check_coverage_semantics() -> Result<String, String> {
-    let gradle = fs::read_to_string(root().join("src-tauri/gen/android/app/build.gradle.kts"))
+    let gradle = fs::read_to_string(root().join("app/android/app/build.gradle.kts"))
         .map_err(|e| format!("读 build.gradle.kts 失败: {e}"))?;
-    let example =
-        fs::read_to_string(root().join("src-tauri/gen/android/keystore.properties.example"))
-            .map_err(|e| format!("读 keystore.properties.example 失败: {e}"))?;
-    let tauri = fs::read_to_string(root().join("src-tauri/tauri.conf.json"))
-        .map_err(|e| format!("读 tauri.conf.json 失败: {e}"))?;
+    let example = fs::read_to_string(root().join("app/android/keystore.properties.example"))
+        .map_err(|e| format!("读 keystore.properties.example 失败: {e}"))?;
     let gitignore = fs::read_to_string(root().join(".gitignore")).unwrap_or_default();
 
     let mut missing: Vec<String> = Vec::new();
-    // 同包名：覆盖安装的前提是 applicationId 不变。
-    if !tauri.contains("\"com.relax.family\"")
-        || !gradle.contains("applicationId = \"com.relax.family\"")
-        || !gradle.contains("namespace = \"com.relax.family\"")
-    {
-        missing.push("identifier / applicationId / namespace 不一致".into());
+    // 同包名：覆盖安装的前提是 applicationId 不变（它才是安装身份，namespace 不是）。
+    if !gradle.contains("applicationId = \"com.relax.family\"") {
+        missing.push("applicationId 不是 com.relax.family".into());
     }
     for token in [
         "signingConfigs.getByName(\"release\")", // release 必须签名
@@ -231,6 +230,11 @@ mod tests {
     #[test]
     fn version_code_is_read_as_positive_integer() {
         assert_eq!(read_version_code(), Some(1));
+    }
+
+    #[test]
+    fn flutter_version_matches_cargo_base() {
+        assert_eq!(read_flutter_version(), read_cargo_version());
     }
 
     #[test]

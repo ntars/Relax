@@ -2,8 +2,8 @@
 //! 十闸门全部建成（含 fmt/clippy/test 三实跑闸门），正常路径无 SKIP。
 
 use super::{
-    check_clippy, check_docs, check_fmt, check_gen, check_no_skips, check_size, check_test,
-    check_ui, check_version, validate, GateResult, Outcome,
+    check_clippy, check_docs, check_flutter, check_fmt, check_gen, check_no_skips, check_size,
+    check_test, check_ui, check_version, validate, GateResult, Outcome,
 };
 use crate::Exit;
 
@@ -16,6 +16,7 @@ pub fn run_ci(strict: bool) -> Exit {
         ("validate", validate::validate_all),
         ("check-gen", check_gen),
         ("check-ui", check_ui),
+        ("check-flutter", check_flutter),
         ("check-version", check_version),
         ("check-docs", check_docs),
         ("check-size", check_size),

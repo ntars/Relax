@@ -14,10 +14,11 @@ pub mod sse;
 pub mod sync;
 
 use crate::{
-    common::{envelope::ok_envelope, trace::TraceId},
+    auth::{middleware, AuthError},
+    common::{envelope::ok_envelope, AppError, TraceId},
     state::AppState,
 };
-use axum::{extract::Extension, routing::get, Json, Router};
+use axum::{extract::Extension, http::HeaderMap, routing::get, Json, Router};
 use relax_contracts::Envelope;
 use serde_json::{json, Value};
 
@@ -40,6 +41,24 @@ pub fn router(state: AppState) -> Router {
         .nest("/schedules", schedules::router());
 
     Router::new().with_state(state).nest("/api/v1", api_router)
+}
+
+/// 所有业务路由的公共前置：Bearer token → 会话校验 → 能力矩阵。
+/// 判定只在 `middleware::allowed` 里做一次，handler 不写 `role ==`。
+pub(crate) fn require_cap(
+    headers: &HeaderMap,
+    trace: &TraceId,
+    capability: &str,
+) -> Result<middleware::Principal, AppError> {
+    let token = middleware::bearer_token(headers)
+        .ok_or_else(|| middleware::to_app_error(AuthError::Unauthenticated, &trace.0))?;
+    let conn = middleware::open_db().map_err(|e| middleware::to_app_error(e, &trace.0))?;
+    let principal = middleware::authenticate(&conn, &token)
+        .map_err(|e| middleware::to_app_error(e, &trace.0))?;
+    if !middleware::allowed(&principal.role, capability) {
+        return Err(middleware::to_app_error(AuthError::Forbidden, &trace.0));
+    }
+    Ok(principal)
 }
 
 async fn health(Extension(trace): Extension<TraceId>) -> Json<Envelope<Value>> {

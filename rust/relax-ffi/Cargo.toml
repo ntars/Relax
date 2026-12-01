@@ -1,0 +1,18 @@
+[package]
+name = "relax-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Relax FFI 门面：Flutter 侧唯一入口（手册 2.7.3）"
+
+[lib]
+crate-type = ["cdylib", "staticlib", "lib"]
+
+[dependencies]
+relax-core.workspace = true
+relax-client.workspace = true
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+reqwest.workspace = true
+flutter_rust_bridge = "=2.13.0"

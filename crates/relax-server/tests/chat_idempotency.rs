@@ -46,6 +46,18 @@ fn replay_same_op_id_writes_one_message() {
     assert_eq!(count_messages(&conn), 1, "同 opId 只能落 1 行消息");
 }
 
+/// 客户端重试会带新的 client_created_at：它不进指纹，否则真重放会被误判成 2005。
+#[test]
+fn replay_with_new_client_time_is_not_a_conflict() {
+    let mut conn = setup_db();
+    let first = send_message(&mut conn, &req("op-time", "hello")).expect("first send");
+    let mut retry = req("op-time", "hello");
+    retry.client_created_at = "2026-01-01T00:05:00Z".to_string();
+    let second = send_message(&mut conn, &retry).expect("同内容重试应成功");
+    assert_eq!(first, second, "重试应返回首次结果，而不是 2005");
+    assert_eq!(count_messages(&conn), 1);
+}
+
 #[test]
 fn same_op_id_different_payload_is_conflict() {
     let mut conn = setup_db();

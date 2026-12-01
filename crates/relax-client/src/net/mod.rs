@@ -5,7 +5,9 @@ pub mod ca;
 pub mod envelope;
 pub mod error;
 
-pub use ca::{embedded_ca_pem, http_client, load_root_store, with_only_embedded_ca};
+pub use ca::{
+    embedded_ca_pem, http_client, http_client_with_ca, load_root_store, with_only_embedded_ca,
+};
 pub use envelope::{error_code_of, parse_envelope, ApiEnvelope, EnvelopeMeta};
 pub use error::{
     classify_reqwest_error, code_for_contract, code_for_tls, code_for_unreachable, ApiFailure,
