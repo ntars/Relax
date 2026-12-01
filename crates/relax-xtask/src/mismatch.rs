@@ -63,13 +63,28 @@ fn check_3003_path() -> Result<String, String> {
     if m.get("http").and_then(|h| h.as_u64()) != Some(426) {
         return Err("3003 HTTP 不是 426".into());
     }
-    let gen = fs::read_to_string(root().join("ui/src/gen/error-codes.ts")).unwrap_or_default();
-    if !gen.contains("3003:") {
-        return Err("前端生成物缺 3003 映射".into());
-    }
-    let status = fs::read_to_string(root().join("ui/src/state/status.ts")).unwrap_or_default();
-    if !status.contains("3003") {
-        return Err("前端状态层缺 3003 处理".into());
+    // G-26 之后前端是 Dart：ui/ 已删除时改查 Dart 侧的两个落点。
+    let gen_path = root().join("ui/src/gen/error-codes.ts");
+    if gen_path.exists() {
+        let gen = fs::read_to_string(&gen_path).unwrap_or_default();
+        if !gen.contains("3003:") {
+            return Err("前端生成物缺 3003 映射".into());
+        }
+        let status = fs::read_to_string(root().join("ui/src/state/status.ts")).unwrap_or_default();
+        if !status.contains("3003") {
+            return Err("前端状态层缺 3003 处理".into());
+        }
+    } else {
+        let chat = fs::read_to_string(root().join("app/lib/state/chat_state.dart"))
+            .map_err(|e| format!("读取 chat_state.dart 失败: {e}"))?;
+        if !chat.contains("3003") {
+            return Err("Flutter 聊天状态层缺 3003 处理".into());
+        }
+        let status = fs::read_to_string(root().join("app/lib/state/settings_state.dart"))
+            .map_err(|e| format!("读取 settings_state.dart 失败: {e}"))?;
+        if !status.contains("3003") {
+            return Err("Flutter 状态屏缺 3003 处理".into());
+        }
     }
     Ok("3003 CONTRACT_MISMATCH 契约+前端可投递".into())
 }

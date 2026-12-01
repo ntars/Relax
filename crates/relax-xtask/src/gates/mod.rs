@@ -3,6 +3,7 @@
 mod acceptance;
 mod ci;
 mod docs;
+mod flutter;
 mod gen;
 mod no_skips;
 mod perf;
@@ -19,6 +20,7 @@ mod version;
 pub use acceptance::run_acceptance;
 pub use ci::run_ci;
 pub use docs::check_docs;
+pub use flutter::check_flutter;
 pub use gen::{check_gen, gen_ts};
 pub use no_skips::check_no_skips;
 pub use perf::run_perf;

@@ -29,6 +29,7 @@ fn dispatch(args: &[String]) -> Exit {
         "check-version" => gates::check_version().outcome_code(),
         "apk-upgrade-check" => gates::apk_upgrade_check().outcome_code(),
         "check-ui" => gates::check_ui().outcome_code(),
+        "check-flutter" => gates::check_flutter().outcome_code(),
         "check-size" => gates::check_size().outcome_code(),
         "check-no-skips" => gates::check_no_skips().outcome_code(),
         "mismatch-drill" => mismatch::run_mismatch_drill().outcome_code(),
@@ -59,7 +60,7 @@ fn dispatch(args: &[String]) -> Exit {
             Exit::Ok
         }
         other => {
-            eprintln!("未知子命令: {}（可用 validate/gen-ts/check-gen/check-docs/check-version/apk-upgrade-check/check-ui/check-size/check-no-skips/mismatch-drill/security/supply-chain/perf[--only sync]/release[--sign]/acceptance[--honesty]/ci）", other);
+            eprintln!("未知子命令: {}（可用 validate/gen-ts/check-gen/check-docs/check-version/apk-upgrade-check/check-ui/check-flutter/check-size/check-no-skips/mismatch-drill/security/supply-chain/perf[--only sync]/release[--sign]/acceptance[--honesty]/ci）", other);
             Exit::BadInput
         }
     }
@@ -74,6 +75,7 @@ fn print_usage() {
     println!("  check-version     校验四处版本源一致");
     println!("  apk-upgrade-check versionCode 单调 + 双版覆盖安装静态语义");
     println!("  check-ui          校验前端禁用符号/tsconfig/CSP");
+    println!("  check-flutter     校验 Flutter 边界五条（渲染层零网络/FFI 收口/零持久化/生成物标记/无跳过测试）");
     println!("  check-size        校验质量预算（行数/函数/参数/嵌套/unsafe/allow）");
     println!("  check-no-skips    校验无 ignore/todo/unimplemented");
     println!("  mismatch-drill    契约升版演练：旧 APK→3003 + 双版本并存");

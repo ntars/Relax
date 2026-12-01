@@ -20,7 +20,8 @@ fn fingerprint(req: &SendMessageRequest) -> String {
         "reply_to": req.reply_to,
         "mentions": req.mentions,
         "attachment_ids": req.attachment_ids,
-        "client_created_at": req.client_created_at,
+        // client_created_at 刻意不进指纹：它是客户端时间元数据，重试时会变，
+        // 放进来会把「同 opId 同内容的重放」误判成 2005 冲突（R-RELAX-06）。
     });
     let bytes = serde_json::to_vec(&canonical).unwrap_or_default();
     hex::encode(Sha256::digest(bytes))

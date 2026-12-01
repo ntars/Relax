@@ -7,7 +7,7 @@ members = [
     "crates/relax-client",
     "crates/relax-xtask",
     "plugins/relax-mobile",
-    "src-tauri",
+    "rust/relax-ffi",
 ]
 default-members = [
     "crates/relax-contracts",
@@ -50,7 +50,6 @@ rand = "0.8"
 relax-contracts = { path = "crates/relax-contracts", version = "0.1.0" }
 relax-core = { path = "crates/relax-core", version = "0.1.0" }
 relax-client = { path = "crates/relax-client", version = "0.1.0" }
-tauri-plugin-relax-mobile = { path = "plugins/relax-mobile", version = "0.1.0" }
 
 [workspace.metadata.xtask]
 version = "0.1.0"

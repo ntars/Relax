@@ -30,6 +30,11 @@ const TS_CONFIG_FLAGS: [&str; 4] = [
 ];
 
 pub fn check_ui() -> GateResult {
+    // G-26 步骤 7：React 前端已删除，前端边界改由 check-flutter 承担；
+    // 目录若回归，下面的扫描照常生效。
+    if !root().join("ui").exists() {
+        return GateResult::pass("ui/ 已删除（G-26 步骤 7），前端门禁由 check-flutter 接管");
+    }
     let mut hits = Vec::new();
     let src = root().join("ui/src");
     scan_ts(&src, &mut hits);

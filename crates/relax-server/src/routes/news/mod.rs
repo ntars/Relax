@@ -1,10 +1,17 @@
+//! 新闻路由：只做鉴权与形状，抓取在 `jobs/news_fetch`，业务在 `modules/news`。
 use axum::{
+    http::HeaderMap,
     routing::{get, post},
-    Json, Router,
+    Extension, Json, Router,
 };
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use uuid::Uuid;
 
+use crate::{
+    common::{AppError, TraceId},
+    routes::require_cap,
+};
 #[derive(Debug, Deserialize)]
 pub struct NewsCreateRequest {
     pub title: String,
@@ -22,21 +29,28 @@ pub struct NewsResponse {
     pub state: String,
 }
 
-pub async fn list_news() -> Json<serde_json::Value> {
-    Json(serde_json::json!({
-        "news": []
-    }))
+pub async fn list_news(
+    Extension(trace): Extension<TraceId>,
+    headers: HeaderMap,
+) -> Result<Json<serde_json::Value>, AppError> {
+    require_cap(&headers, &trace, "read_news")?;
+    Ok(Json(json!({ "news": [] })))
 }
 
-pub async fn create_news(_req: Json<NewsCreateRequest>) -> Json<serde_json::Value> {
-    Json(serde_json::json!({
+pub async fn create_news(
+    Extension(trace): Extension<TraceId>,
+    headers: HeaderMap,
+    Json(req): Json<NewsCreateRequest>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    require_cap(&headers, &trace, "manage_news_sources")?;
+    Ok(Json(json!({
         "id": Uuid::new_v4().to_string(),
-        "title": _req.title,
-        "content": _req.content,
-        "source_url": _req.source_url,
+        "title": req.title,
+        "content": req.content,
+        "source_url": req.source_url,
         "created_at": chrono::Utc::now().to_rfc3339(),
         "state": "unread"
-    }))
+    })))
 }
 
 pub fn router() -> Router {

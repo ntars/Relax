@@ -67,11 +67,26 @@ pub fn run_release(sign: bool) -> GateResult {
     }
 }
 
+/// 客户端构建号：G-26 之后 APK 由 Flutter 打，versionCode = `app/pubspec.yaml` 的 `+N`。
+fn read_pubspec_build_number() -> Result<String, String> {
+    let path = root().join("app/pubspec.yaml");
+    let text = fs::read_to_string(&path).map_err(|e| format!("读 app/pubspec.yaml 失败: {e}"))?;
+    for line in text.lines() {
+        let Some(rest) = line.strip_prefix("version:") else {
+            continue;
+        };
+        if let Some((_, code)) = rest.trim().split_once('+') {
+            return Ok(code.trim().to_string());
+        }
+    }
+    Err("app/pubspec.yaml 缺构建号 `+N`（versionCode 真相源）".into())
+}
+
 /// --sign：真打服务端包、真算 sha256、真写 SHA256SUMS/MANIFEST，缺失项诚实记 need_e3。
 fn build_artifacts() -> Result<String, String> {
     let version = read_version("Cargo.toml", "[workspace.package]", "version")?;
     let contract_version = read_version("contracts/contract-version.json", "", "version")?;
-    let version_code = read_version("src-tauri/tauri.conf.json", "", "versionCode")?;
+    let version_code = read_pubspec_build_number()?;
     let tauri_version = read_version("Cargo.lock", "", "version")?;
     let git_commit = git_short_head()?;
     let rustc_version = command_output("rustc", &["-V"])?;
@@ -629,10 +644,7 @@ mod tests {
             read_version("contracts/contract-version.json", "", "version").as_deref(),
             Ok("1.0.0")
         );
-        assert_eq!(
-            read_version("src-tauri/tauri.conf.json", "", "versionCode").as_deref(),
-            Ok("1")
-        );
+        assert_eq!(read_pubspec_build_number().as_deref(), Ok("1"));
     }
 
     #[test]

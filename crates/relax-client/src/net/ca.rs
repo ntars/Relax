@@ -59,7 +59,13 @@ pub fn with_only_embedded_ca() -> Result<RootCertStore, NetError> {
 /// 构造只信内嵌 CA 的 reqwest 客户端。
 /// reqwest 的 `tls_built_in_root_certs(false)` 关闭系统根，只 add 内嵌 CA。
 pub fn http_client() -> Result<Client, NetError> {
-    let certificate = reqwest::Certificate::from_pem(EMBEDDED_CA_PEM.as_bytes())
+    http_client_with_ca(EMBEDDED_CA_PEM)
+}
+
+/// 构造只信调用方给定 CA 的 reqwest 客户端：换 CA 演练与本地联调用。
+/// 语义与 `http_client` 相同——依旧关闭系统根，只信传入的这张 CA（不降级为明文）。
+pub fn http_client_with_ca(ca_pem: &str) -> Result<Client, NetError> {
+    let certificate = reqwest::Certificate::from_pem(ca_pem.as_bytes())
         .map_err(|e| NetError::ClientBuild(e.to_string()))?;
     Client::builder()
         .use_rustls_tls()

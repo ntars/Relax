@@ -123,6 +123,11 @@ pub fn gen_ts() -> super::super::Exit {
 
 pub fn check_gen() -> GateResult {
     let dir = workspace_root().join("ui/src/gen");
+    // G-26 步骤 7：ui/ 已删除，TS 生成物随之消失；契约自洽由 validate 负责，
+    // 这里只保留哨兵语义——目录若回归，仍按逐字节比对判红。
+    if !dir.exists() {
+        return GateResult::pass("ui/ 已删除（G-26 步骤 7），TS 生成物门禁跳过");
+    }
     let mut diffs = Vec::new();
     for (name, expected) in generated() {
         let path = dir.join(name);

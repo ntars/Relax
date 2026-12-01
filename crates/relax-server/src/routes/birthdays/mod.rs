@@ -1,10 +1,17 @@
+//! 生日路由：只做鉴权与形状，农历换算在 `modules/schedules/birthday`。
 use axum::{
+    http::HeaderMap,
     routing::{get, post},
-    Json, Router,
+    Extension, Json, Router,
 };
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use uuid::Uuid;
 
+use crate::{
+    common::{AppError, TraceId},
+    routes::require_cap,
+};
 #[derive(Debug, Deserialize)]
 pub struct BirthdayCreateRequest {
     pub name: String,
@@ -22,20 +29,27 @@ pub struct BirthdayResponse {
     pub created_at: String,
 }
 
-pub async fn list_birthdays() -> Json<serde_json::Value> {
-    Json(serde_json::json!({
-        "birthdays": []
-    }))
+pub async fn list_birthdays(
+    Extension(trace): Extension<TraceId>,
+    headers: HeaderMap,
+) -> Result<Json<serde_json::Value>, AppError> {
+    require_cap(&headers, &trace, "read_schedules")?;
+    Ok(Json(json!({ "birthdays": [] })))
 }
 
-pub async fn create_birthday(_req: Json<BirthdayCreateRequest>) -> Json<serde_json::Value> {
-    Json(serde_json::json!({
+pub async fn create_birthday(
+    Extension(trace): Extension<TraceId>,
+    headers: HeaderMap,
+    Json(req): Json<BirthdayCreateRequest>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    require_cap(&headers, &trace, "create_schedules")?;
+    Ok(Json(json!({
         "id": Uuid::new_v4().to_string(),
-        "name": _req.name,
-        "date": _req.date,
-        "is_family": _req.is_family,
+        "name": req.name,
+        "date": req.date,
+        "is_family": req.is_family,
         "created_at": chrono::Utc::now().to_rfc3339()
-    }))
+    })))
 }
 
 pub fn router() -> Router {

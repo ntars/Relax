@@ -6,8 +6,8 @@ use rusqlite::{params, Connection, OptionalExtension};
 use uuid::Uuid;
 
 use super::{
-    can_manage_feeds, validate_feed_url, CreateFeedRequest, Feed, NewsError, NewsItem, NewsState,
-    UpdateFeedRequest,
+    can_manage_feeds, can_use_private_feed, validate_feed_url, CreateFeedRequest, Feed, NewsError,
+    NewsItem, NewsState, UpdateFeedRequest,
 };
 use crate::modules::notifications::{create as create_notification, CreateNotification};
 
@@ -41,7 +41,7 @@ fn by_id(conn: &Connection, id: &str) -> Result<Option<Feed>, NewsError> {
 }
 
 /// 创建源：ADMIN+ 且 URL 通过 SSRF 守卫（手册 5.6 / 6.5）。
-/// allow_private 仅 OWNER 可开启（此处由调用方按 role 传入：role=="OWNER" && cfg Allow）。
+/// allow_private 仅 OWNER 可开启（判定集中在 `can_use_private_feed`，与配置开关与运算）。
 pub fn create_feed(
     conn: &mut Connection,
     req: &CreateFeedRequest,
@@ -58,7 +58,7 @@ pub fn create_feed(
     if req.fetch_interval_min < 1 {
         return Err(NewsError::InvalidParam);
     }
-    let allow_private = role == "OWNER" && allow_private_cfg;
+    let allow_private = can_use_private_feed(role) && allow_private_cfg;
     validate_feed_url(&req.url, allow_private)?; // SSRF：非法 → 2002
 
     let id = Uuid::new_v4().to_string();

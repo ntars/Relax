@@ -76,7 +76,14 @@ pub fn check_test() -> GateResult {
             count_passed(&text)
         ))
     } else {
-        GateResult::fail(format!("cargo test --workspace 失败：{}", summarize(&text)))
+        // 只截尾部 4 行看不出 panic 详情，失败时把完整日志落盘，方便下一次直接翻。
+        let log = std::env::temp_dir().join("relax-ci-test.log");
+        let _ = std::fs::write(&log, &text);
+        GateResult::fail(format!(
+            "cargo test --workspace 失败：{}（完整日志 {}）",
+            summarize(&text),
+            log.display()
+        ))
     }
 }
 
