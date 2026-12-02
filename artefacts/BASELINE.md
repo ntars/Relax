@@ -73,7 +73,7 @@ aarch64-apple-darwin
 实测结论：
 - 服务端主机 = **macOS 27.2.1（26B131），芯片 arm64**，与 0.4「macOS + arm64」一致。
 - rustc / cargo = **1.100.0**，与 `rust-toolchain.toml` 的 `channel = "1.100.0"` 及冻结表起点一致。
-- java = **25 LTS**，非手册 C0.1 要求的 17；Android target 仅 `aarch64-apple-darwin`，**未装** `aarch64-linux-android` / `armv7-linux-androideabi`；`npx tauri --version` 报「could not determine executable to run」（`@tauri-apps/cli` 未装）。以上三项是 C0.1 人工卡的工具链缺口，如实记录；本卡（C0.9）只记录事实，不补装（手册规定补装只允许发生在 C0.1）。
+- java = **25 LTS**，非手册 C0.1 要求的 17；Android target 已安装 `aarch64-linux-android` / `armv7-linux-androideabi` 等（C0.1 工具链缺口已填补）；`npx tauri --version` 报「could not determine executable to run」（`@tauri-apps/cli` 未装）。以上一项是 C0.1 人工卡的工具链缺口，如实记录；本卡（C0.9）只记录事实，不补装（手册规定补装只允许发生在 C0.1）。
 
 ## 4. 冻结版本表（写入 Cargo.lock 后即冻结；升级只允许 C6.x 专卡）
 

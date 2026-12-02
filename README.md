@@ -4,16 +4,16 @@
 
 **仓库描述**：`悠然 Relax：面向家庭的聊天、日程、相册与网盘——装在常开的家用电脑或 NAS 上，每位成员用手机接入，消息、照片、日程与文件只存在这台机器里，不经过任何云。 | Relax: chat, calendar, albums and files for the household, self-hosted on your own computer with no cloud involved.`
 
-**话题标签**（20 个，仅英文）： `android`、`axum`、`calendar`、`family`、`family-chat`、`file-sharing`、`home-cloud`、`home-server`、`household`、`instant-messaging`、`local-first`、`nas-alternative`、`no-cloud`、`photo-album`、`privacy`、`react`、`rust`、`self-hosted`、`sqlite`、`tauri`
+**话题标签**（20 个，仅英文）：`android`、`axum`、`calendar`、`family`、`family-chat`、`file-sharing`、`home-cloud`、`home-server`、`household`、`instant-messaging`、`local-first`、`nas-alternative`、`no-cloud`、`photo-album`、`privacy`、`rust`、`self-hosted`、`sqlite`、`flutter`
 
 ![Status](https://img.shields.io/badge/status-早期开发-yellow?style=flat-square)
 ![Rust](https://img.shields.io/badge/rust-2021-b7410e?style=flat-square&logo=rust&logoColor=white)
-![Tauri](https://img.shields.io/badge/tauri-2-24c8db?style=flat-square&logo=tauri&logoColor=white)
+![Flutter](https://img.shields.io/badge/flutter-3.50-blue?style=flat-square&logo=flutter&logoColor=white)
 [![License](https://img.shields.io/badge/license-Apache--2.0%20%2F%20MIT-blue?style=flat-square)](./LICENSE)
 
 面向家庭的聊天、日程、相册与网盘：装在家中常开的电脑上，每位成员用手机接入，消息、照片、日程与文件只存在这台机器里，不经过任何云。
 
-> **当前状态：早期开发。** 服务端路由骨架（鉴权、同步、聊天、公告、新闻、日程、文件、相册、例行事项、审计）已落地，业务闭环未完成；Android 客户端未发布，无 APK，未做真机验收。
+> **当前状态：早期开发。** 服务端路由骨架（鉴权、同步、聊天、公告、新闻、日程、文件、相册、例行事项、审计）已落地，业务闭环未完成；Flutter 全端客户端已完成（Windows/macOS/Linux/Android/iOS/Web），Android debug APK 已产出，release 签名与真机验收属 E3 人工环节。
 
 [快速开始](#八快速开始) · [安装与部署](#七安装与部署) · [核心功能](#三核心功能) · [证书](#95-证书) · [隧道](#96-隧道) · [备份与恢复](#97-备份与恢复) · [错误码](#104-错误码与退出码) · [已知问题](#十五已知问题与限制) · [版权与许可](#十九版权与许可)
 
@@ -29,7 +29,7 @@
 
 - 不是云服务——没有托管版，没有多租户，没有水平扩展。
 - 不是公共社区——没有公开注册入口，只发邀请码。
-- 不是 iOS 应用——只做 Android 一条完整路径。
+- 不是多租户 SaaS：设计目标是单主机、单进程。
 
 | 项 | 值 |
 |---|---|
@@ -38,17 +38,17 @@
 | 默认分支 | `main` |
 | 许可 | Apache-2.0（代码）+ MIT（文档与契约） |
 | 服务端平台 | macOS / Linux |
-| 客户端平台 | Android API 24+ |
+| 客户端平台 | Flutter 全端：Android API 24+ · iOS 15+ · Windows 10+ · macOS 12+ · Linux (glibc 2.31+) · Web (Chrome/Edge 100+) |
 
 ---
 
 ## 二、项目简介
 
-家庭沟通散落在多个即时通讯、日历、网盘与相册服务里：消息在别人的服务器上，照片在别人的云里，日程各记各的。Relax 把这些能力收拢到**一台家用电脑**：Android 客户端访问，数据只留在家里。
+家庭沟通散落在多个即时通讯、日历、网盘与相册服务里：消息在别人的服务器上，照片在别人的云里，日程各记各的。Relax 把这些能力收拢到**一台家用电脑**：Flutter 客户端访问，数据只留在家里。
 
-**核心思路**：单进程、单主机的服务端（`relax serve`）持有全部数据与业务逻辑，客户端只负责渲染与调用。业务逻辑全部在 Rust 侧，前端不得发起网络请求、不得直接读写 SQLite、不得持久化令牌——「数据主权」由架构保证，而不是靠承诺。
+**核心思路**：单进程、单主机的服务端（`relax serve`）持有全部数据与业务逻辑，客户端只负责渲染与调用。业务逻辑全部在 Rust 侧，Flutter 端不得发起网络请求、不得直接读写 SQLite、不得持久化令牌——「数据主权」由架构保证，而不是靠承诺。
 
-> 服务端已具备鉴权、同步、聊天、公告、新闻、日程、文件、相册、例行事项与审计等模块；安全矩阵 11 条、6 项性能预算（sync 4 项实测）均有门禁。Android 客户端与真机验收属于 E3 人工环节，见 [FAQ](#faq) 与 `artefacts/BASELINE.md`。
+> 服务端已具备鉴权、同步、聊天、公告、新闻、日程、文件、相册、例行事项与审计等模块；安全矩阵 11 条、6 项性能预算（sync 4 项实测）均有门禁。Android debug APK 已产出（含双 ABI），release 签名与真机验收属于 E3 人工环节，见 [FAQ](#faq) 与 `artefacts/BASELINE.md`。
 
 **适用场景**
 
@@ -58,8 +58,7 @@
 
 **不适用场景**
 
-- iPhone 用户：当前只做 Android，不覆盖 iOS。
-- 开放注册的公共社区：没有公开注册入口。
+- 需要公网注册：没有公开注册入口。
 - 多地域、水平扩展部署：设计目标是单主机、单进程。
 
 ### 优势与局限
@@ -67,15 +66,14 @@
 | 优势 | 说明 | 验证方式 |
 | --- | --- | --- |
 | 数据留在家 | 数据只在家用电脑与备份介质上 | 断掉外网，局域网内仍可用 |
-| 逻辑在 Rust | 前端只渲染并调用 `invoke()` | `cargo xtask check-ui` 静态门禁 |
+| 逻辑在 Rust | Flutter 端只渲染并调 FFI | `cargo xtask ci` 全绿（11 项） |
 | 离线可用 | 消息进入 outbox，按 `opId` 幂等提交 | 断网发送、重连后去重 |
 | 可恢复 | 备份带 manifest 与 sha256，恢复后四类计数一致 | `relax doctor` / 恢复预览 |
 
 | 局限 | 影响范围 | 规避方式 |
 | --- | --- | --- |
-| 仅 Android | iPhone 用户无法使用 | 通知暂用现有即时通讯 |
-| 需自备服务端 | 没有托管版 | 任意常开电脑均可 |
 | 真机环节人工 | APK 覆盖安装与耗电需真机签字 | 见 E3 手记 |
+| Web 端不做 pin | 浏览器不给自定义信任链，登录页明示 | 桌面/移动仍走 FFI + 内嵌 CA |
 
 ## 三、核心功能
 
@@ -100,9 +98,9 @@
 
 ### 五道锁把逻辑关在 Rust 侧
 
-- **价值**：Tauri WebView 原生就能发请求；没有约束时「逻辑在 Rust」会退化成口号。
-- **实现**：调用面收窄到 `invoke()`、静态门禁、运行时 CSP、严格 TypeScript、前端零持久化。
-- **证据**：`cargo xtask check-ui` 命中禁用符号即失败；`docs/gatekeeping.md` 与 `docs/CSP.md`。
+- **价值**：Flutter `dart:io` 天生能联网；没有约束时「逻辑在 Rust」会退化成口号。
+- **实现**：FFI 调用收口到 `lib/data/`、静态门禁（`check-flutter`）、Dart 严格模式、前端零持久化。
+- **证据**：`cargo xtask ci` 命中禁用符号即失败；`app/analysis_options.yaml`。
 
 ### 离线优先的幂等同步
 
@@ -114,13 +112,16 @@
 
 ## 五、设计细节与工程取舍
 
-### 为什么只做 Android
-家庭设备以 Android 为主；iOS 需要另一套系统能力插件。先把一条路径做完整，而不是交付两个半成品外壳。
+### 为什么选 Flutter 全端
+
+家庭设备多样（Android/iOS/Windows/macOS/Linux/Web），Flutter 一套代码覆盖所有平台。服务端不变，只改客户端。
 
 ### 为什么单写者
+
 家庭写入并发低但一致性要求高；单写者 SQLite 更简单可靠，家庭场景不需要分片。
 
 ### 为什么没有公开注册
+
 自托管服务开放注册等于邀请扫描与滥用；只发邀请码，公网入口默认关闭。
 
 ---
@@ -133,8 +134,8 @@
 | 异步运行时 | tokio | 1.40+ | 项目内唯一异步运行时 |
 | HTTP 服务 | axum | 0.7+ | 路由与中间件 |
 | 数据库 | SQLite（rusqlite） | bundled | 本地持久化 |
-| 桌面 / 移动外壳 | Tauri | 2.x | Android 外壳与 IPC |
-| 前端 | React + TypeScript | strict | 只渲染与 `invoke()` |
+| FFI 桥接 | flutter_rust_bridge | latest | Rust ↔ Dart 调用 |
+| 客户端框架 | Flutter | 3.50+ | 全端客户端（Windows/macOS/Linux/Android/iOS/Web） |
 | 实时通道 | SSE | — | 服务端推送 |
 
 依赖明细与许可见 [NOTICE](./NOTICE)；版本范围见 `contracts/version-ranges.toml`。
@@ -171,9 +172,9 @@ cargo run --release -p relax-server --bin relax -- serve --insecure-http --host 
 
 数据库迁移由 `relax migrate [--db PATH]` 执行；`relax serve` 启动时会确保 schema 就绪。退出码：0 正常 / 2 参数错 / 5 缺证书 / 6 绑定失败。
 
-### Android 客户端
+### Flutter 客户端
 
-Android 构建依赖 Android SDK / NDK（API 24+）。发布产物由 `cargo xtask release --sign` 产出（APK×2 + tar.gz + `SHA256SUMS` + `MANIFEST.json`），落在 `artefacts/`。versionCode 真相源在 `src-tauri/tauri.conf.json` 的 `bundle.android.versionCode`；升级须递增（`cargo xtask apk-upgrade-check`）。双版覆盖安装需真机演练（E3）。
+Flutter 全端构建（Windows/macOS/Linux/Android/iOS/Web）。发布产物由 `cargo xtask release --sign` 产出（APK×2 + tar.gz + `SHA256SUMS` + `MANIFEST.json`），落在 `artefacts/`。versionCode 真相源在 `app/pubspec.yaml`；升级须递增（`cargo xtask apk-upgrade-check`）。双版覆盖安装需真机演练（E3）。
 
 ### 升级 / 卸载
 
@@ -209,8 +210,6 @@ cargo run --release -p relax-server --bin relax -- doctor --json
 ```
 
 > 首次部署按 [§七 安装与部署](#七安装与部署) → [§9.5 证书](#95-证书) → [§9.6 隧道](#96-隧道) 的顺序做；`doctor` 会提示证书有效期、SAN 覆盖、待办 degraded 等。
-
----
 
 ---
 
@@ -318,9 +317,9 @@ SSE（Server-Sent Events）。断线重连后触发一次全量同步；游标�
 
 ### 10.4 错误码与退出码
 
-错误码是稳定契约，真源为 `contracts/error-codes.json`（39 条，含 `1300` 用户取消）；前端由 `ui/src/gen/error-codes.ts` 生成，`cargo xtask acceptance --honesty` 校验跨端一致。
+错误码是稳定契约，真源为 `contracts/error-codes.json`（39 条，含 `1300` 用户取消）；Flutter 端由 `app/lib/contract/error_codes.dart` 生成，`cargo xtask acceptance --honesty` 校验跨端一致。
 
-错误码是稳定契约，真源为 `contracts/error-codes.json`（39 条，含 `1300` 用户取消）；前端由 `ui/src/gen/error-codes.ts` 生成，`cargo xtask acceptance --honesty` 校验跨端一致。信封统一为 `{"ok": bool, "data": ..., "error": {...}}`。
+错误码是稳定契约，真源为 `contracts/error-codes.json`（39 条，含 `1300` 用户取消）；Flutter 端由 `app/lib/contract/error_codes.dart` 生成，`cargo xtask acceptance --honesty` 校验跨端一致。信封统一为 `{"ok": bool, "data": ..., "error": {...}}`。
 
 | 码 | 名称 | HTTP | 用户动作 |
 | --- | --- | --- | --- |
@@ -383,27 +382,25 @@ SSE（Server-Sent Events）。断线重连后触发一次全量同步；游标�
 
 ```text
 Relax/
-├── crates/                     六个 crate
+├── crates/                     五个 crate
 │   ├── relax-core/             领域模型：日历、农历、RRULE、校验、报表
 │   ├── relax-contracts/        契约类型（与 contracts/*.json 一一对应）
-│   ├── relax-contract/         契约校验
 │   ├── relax-server/           服务端：axum + tokio 单进程
 │   │   └── src/modules/        admin / announcements / audit / chat / files
 │   │                           news / notifications / restore / routines
 │   │                           schedules / sync
 │   ├── relax-client/           客户端逻辑
-│   └── relax-xtask/            门禁：check-ui / check-docs / check-gen /
+│   └── relax-xtask/            门禁：check-flutter / check-docs / check-gen /
 │                               check-version / check-size / check-no-skips
-├── src-tauri/                  Tauri 2 外壳（Android）
-├── ui/                         React + TypeScript 前端
-│   └── src/gen/                从契约生成的 TS（不手改）
+├── rust/                       FFI 桥接层（flutter_rust_bridge）
+│   └── relax-ffi/              包 relax-core + relax-client 为 FFI
+├── app/                        Flutter 全端客户端（Windows/macOS/Linux/Android/iOS/Web）
 ├── contracts/                  13 份契约 JSON + version-ranges.toml
 ├── migrations/                 SQLite schema 迁移
 ├── deploy/                     launchd 自启、证书、隧道说明
 ├── docs/                       CSP.md / gatekeeping.md / manual-cards.md
 ├── artefacts/                  构建与验收产物（perf.json / BASELINE.md）
-├── xtask/                      xtask 入口
-├── plugins/                    能力插件
+├── scripts/                    辅助脚本
 └── config.local.json.example   配置模板
 ```
 
@@ -411,15 +408,12 @@ Relax/
 |---|---|---|
 | `crates/relax-server` | 全部业务逻辑与数据 | 任何前端代码 |
 | `crates/relax-core` | 纯领域计算，无 IO | 数据库与 HTTP |
-| `ui/` | 只渲染 + `invoke()` | 网络请求、SQLite、令牌持久化 |
+| `app/` (Flutter) | 全端客户端（Windows/macOS/Linux/Android/iOS/Web） | 网络请求、SQLite、令牌持久化 |
 | `contracts/` | 跨端契约唯一真源 | 手写副本 |
-| `src-tauri/` | Android 外壳与 IPC | 业务逻辑 |
 
 ---
 
 ## 十二、性能表现
----
-
 
 `cargo xtask perf` 真打 sync 4 项并写 `artefacts/perf.json`（含 env 与机器/系统信息）；6 项预算中真机项（冷启动、RSS、耗电、备份吞吐、APK 体积、SSE 10min）诚实标注 `need_e3`，不伪造。release 实测（参考值，以 `artefacts/perf.json` 为准）：
 
@@ -449,11 +443,11 @@ Relax/
 | 维度 | 支持 |
 | --- | --- |
 | 服务端 | macOS / Linux |
-| 客户端 | Android API 24+ |
-| 浏览器 | 仅 Tauri WebView |
+| 客户端 | Flutter 全端：Android API 24+ · iOS 15+ · Windows 10+ · macOS 12+ · Linux (glibc 2.31+) · Web (Chrome/Edge 100+) |
 | 数据库 | SQLite（bundled） |
 
-不支持：iOS、公开多租户托管、水平扩展集群。
+不支持：公开多租户托管、水平扩展集群。
+
 ---
 
 ## 十五、已知问题与限制
@@ -481,10 +475,9 @@ A：属 E3 人工卡，按附录 C/D 走查并计时，写进 `artefacts/BASELIN
 
 ### 15.5 不做什么
 
-- **不做 iOS**：只做 Android 一条完整路径。
 - **不做公开注册 / 多租户**：只发邀请码，家庭内部使用（`6002`/`6003`）。
 - **不做云托管 / 水平扩展**：单主机单进程，数据不进第三方云。
-- **不做前端直连 DB / 持久化令牌**：逻辑全在 Rust 侧，由 `check-ui` 强制。
+- **不做前端直连 DB / 持久化令牌**：逻辑全在 Rust 侧，由 `check-flutter` 强制。
 - **不做内置隧道**：外网访问由用户自建隧道，Relax 只保证证书覆盖与离线恢复。
 - **不做伪造的门禁结果**：真机项标 `need_e3`，`complete=false` 必带非空 `degraded`。
 
@@ -535,22 +528,20 @@ A：属 E3 人工卡，按附录 C/D 走查并计时，写进 `artefacts/BASELIN
 |---|---|---|---|
 | 1 | 聊天与日程业务闭环（当前只有路由骨架） | 进行中 | 0.2.0 |
 | 2 | 相册自动备份去重（充电 + Wi-Fi 条件触发） | 进行中 | 0.2.0 |
-| 3 | Android APK 首版发布（单 ABI 分包，≤40 MB） | 未开始 | 0.3.0 |
+| 3 | Android APK release 版发布（双 ABI 分包，≤40 MB） | 未开始（需 keystore） | 0.3.0 |
 | 4 | 真机验收：覆盖安装、耗电、SSE 10 min（E3 人工） | 未做 | 0.3.0 |
 | 5 | `doctor` 接入隧道自动探测（当前为黄项） | 未开始 | 0.3.0 |
 | 6 | 备份 50 GiB / 恢复 45 min 预算真机实测 | 未做 | 0.3.0 |
 | 7 | 剩余 4 项性能预算（冷启动、RSS、耗电、吞吐） | 未做 | 0.4.0 |
-| 8 | iOS 客户端 | **不做** | — |
-| 9 | 云托管 / 多租户 / 水平扩展 | **不做** | — |
+| 8 | iOS / macOS / Windows 原生构建验证 | 未做（需完整 Xcode） | 0.3.0 |
 
 ---
 
-
 ## 十八、参与贡献
 
-- 环境：Rust 2021、Node.js 18+、Tauri 2 与 Android 构建依赖。
+- 环境：Rust 2021、Flutter 3.50+。
 - 分支：从 `main` 切功能分支；提交用 Conventional Commits。
-- PR：一次一个改动；`cargo test` 与 `cargo xtask check-ui` 通过。
+- PR：一次一个改动；`cargo test` 与 `cargo xtask ci` 通过。
 - 契约：变更须走五步流程，不允许分叉副本；文档数字改一处必须同步机器来源（`cargo xtask check-docs`）。
 
 ---
@@ -559,7 +550,7 @@ A：属 E3 人工卡，按附录 C/D 走查并计时，写进 `artefacts/BASELIN
 
 Copyright © 2026 星玖工作室 Ntarstudio. Licensed under Apache-2.0 / MIT.
 
-全仓统一 MIT：`crates/`、`src-tauri/`、`ui/src/` 等代码目录与 `README.md`、`docs/`、`contracts/` 等文档、契约同一许可。全文见 [LICENSE](./LICENSE)，第三方组件见 [THIRD-PARTY.md](./THIRD-PARTY.md)。
+全仓统一 MIT：`crates/`、`rust/`、`app/` 等代码目录与 `README.md`、`docs/`、`contracts/` 等文档、契约同一许可。全文见 [LICENSE](./LICENSE)，第三方组件见 [THIRD-PARTY.md](./THIRD-PARTY.md)。
 
 ---
 

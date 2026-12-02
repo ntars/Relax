@@ -12,7 +12,6 @@ use super::{
     FileRecord, InitUploadRequest, InitUploadResponse, Upload, DEFAULT_CHUNK_SIZE,
 };
 
-const UPLOAD_TTL_SECONDS: i64 = 24 * 3600;
 const SELECT_UPLOAD: &str =
     "id, member_id, name, size, sha256, mime, chunk_size, received_chunks_json, \
      folder_id, source, captured_at, device_id, status, created_at, expires_at";
@@ -20,6 +19,8 @@ const SELECT_FILE: &str =
     "id, folder_id, name, rel_path, mime, size, sha256, storage_path, thumbnail_path, \
      source, captured_at, device_id, uploaded_by, version, created_at, updated_at, \
      deleted_at, recycled_at";
+
+const UPLOAD_TTL_SECONDS: i64 = 24 * 3600;
 
 fn row_to_upload(r: &rusqlite::Row<'_>) -> rusqlite::Result<Upload> {
     let rc: String = r.get(7)?;
@@ -80,7 +81,7 @@ pub fn file_by_id(conn: &Connection, id: &str) -> Result<Option<FileRecord>, Fil
 }
 
 /// 校验 id 仅含安全字符（防路径穿越）。
-fn safe_id(id: &str) -> bool {
+pub fn safe_id(id: &str) -> bool {
     !id.is_empty()
         && id
             .chars()

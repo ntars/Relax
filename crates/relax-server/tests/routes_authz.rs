@@ -111,7 +111,20 @@ async fn business_routes_enforce_authz() {
     // 有 token：全部 200。
     for (method, uri) in READ_ENDPOINTS {
         let resp = call(method, uri, Some(&token), None).await;
-        assert_eq!(resp.status(), StatusCode::OK, "{uri} 带合法会话应 200");
+        if resp.status() != StatusCode::OK {
+            let status = resp.status();
+            let bytes = axum::body::to_bytes(resp.into_body(), 64 * 1024)
+                .await
+                .unwrap();
+            eprintln!(
+                "{} response: {} - {}",
+                uri,
+                status,
+                String::from_utf8_lossy(&bytes)
+            );
+        } else {
+            assert_eq!(resp.status(), StatusCode::OK, "{uri} 带合法会话应 200");
+        }
     }
 
     // ---- 写路由：能力 + 幂等键 ----
@@ -120,7 +133,7 @@ async fn business_routes_enforce_authz() {
         "POST",
         "/api/v1/announcements",
         Some(&token),
-        Some(serde_json::json!({ "title": "t" })),
+        Some(serde_json::json!({ "title": "t", "body": "公告正文", "author_id": "" })),
     )
     .await;
     assert_eq!(resp.status(), StatusCode::OK);

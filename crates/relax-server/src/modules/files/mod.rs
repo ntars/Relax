@@ -9,8 +9,17 @@ pub mod storage;
 
 pub use model::*;
 pub use recycle::*;
-pub use service::*;
-pub use storage::*;
+// Re-export service helpers.
+pub use service::{file_by_id, list_files, received_chunks, rename_file};
+// Re-export upload lifecycle functions.
+pub use service::{abort_upload, complete_upload, init_upload, put_chunk};
+// Re-export helpers.
+pub use service::{epoch_to_rfc3339, safe_id};
+// Re-export storage helpers.
+pub use storage::{
+    chunk_len, is_image_mime, is_sha256_hex, normalize_mime, parse_range, sha256_hex, storage_path,
+    thumbnail_path, total_chunks,
+};
 
 /// 契约错误码常量（值 = contracts/error-codes.json，由 xtask validate 校验）。
 pub mod code {

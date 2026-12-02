@@ -74,7 +74,8 @@ pub async fn create_announcement(
     let mut req = req;
     req.author_id = p.member_id.clone();
     let now = chrono::Utc::now().to_rfc3339();
-    let created = service::create(&mut conn, &req, &p.role, &now).map_err(|e| map_err(e, &trace))?;
+    let created =
+        service::create(&mut conn, &req, &p.role, &now).map_err(|e| map_err(e, &trace))?;
     Ok(Json(json!({
         "id": created.id,
         "title": created.title,
