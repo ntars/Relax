@@ -6,7 +6,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use thiserror::Error;
 
 /// (文件名, SQL 全文) 按序号排列，文件一旦提交不可改。
-const MIGRATIONS: [(&str, &str); 5] = [
+const MIGRATIONS: [(&str, &str); 6] = [
     (
         "0001_identity.sql",
         include_str!("../../../migrations/0001_identity.sql"),
@@ -26,6 +26,10 @@ const MIGRATIONS: [(&str, &str); 5] = [
     (
         "0005_ops.sql",
         include_str!("../../../migrations/0005_ops.sql"),
+    ),
+    (
+        "0006_birthdays.sql",
+        include_str!("../../../migrations/0006_birthdays.sql"),
     ),
 ];
 

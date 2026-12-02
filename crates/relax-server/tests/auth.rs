@@ -124,6 +124,8 @@ fn wrong_password_and_lockout() {
 
 #[test]
 fn totp_enable_confirm_and_login_requires_code() {
+    // 注入固定时钟：所有 TOTP 操作共享同一时间步，避免跨 30s 边界导致 flaky。
+    auth::totp::set_test_time(1_000_000);
     let (mut conn, cfg) = setup();
     let code = make_invite(&conn, "ADMIN");
     let pair = auth::service::enroll(
@@ -187,6 +189,7 @@ fn totp_enable_confirm_and_login_requires_code() {
         replay.err().map(|e| e.code()),
         Some(auth::code::TOTP_INVALID)
     );
+    auth::totp::clear_test_time();
 }
 
 #[test]

@@ -1,6 +1,7 @@
 //! 缩略图异步任务（C3.6，手册 3.7 / 4.6）：图片生成 160/320 两档缩略图；
 //! 失败记 degraded(cosmetic)，不阻塞 complete（complete 已可为 true）。
 //! 无图像解码库，任务做「可解码性探测 + 路径登记」，解码失败返回降级标记。
+//! 限流：默认每批最多处理 50 个文件，避免大库缩略图生成拖垮服务端。
 
 use std::fs;
 use std::path::Path;
@@ -8,6 +9,9 @@ use std::path::Path;
 use rusqlite::{params, Connection};
 
 use crate::modules::files::{is_image_mime, thumbnail_path, FileRecord, ThumbSize};
+
+/// 每批缩略图生成最大处理数（可配置，默认 50）。
+pub const DEFAULT_THUMB_BATCH_LIMIT: usize = 50;
 
 /// 缩略图结果。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,11 +73,13 @@ pub fn generate_thumb(
 }
 
 /// 批量处理（异步 job 入口）：对 files 表中 thumbnail_path 为空的图片尝试生成，
-/// 返回 (成功数, cosmetic 降级数, 缺失数)。
+/// 返回 (成功数, cosmetic 降级数, 缺失数, 因限流跳过的文件数)。
+/// `batch_limit` 控制每批最多处理多少个文件（默认 DEFAULT_THUMB_BATCH_LIMIT）。
 pub fn run_thumbnail_job(
     conn: &mut Connection,
     base_dir: &Path,
-) -> Result<(usize, usize, usize), rusqlite::Error> {
+    batch_limit: Option<usize>,
+) -> Result<(usize, usize, usize, usize), rusqlite::Error> {
     let sql = "SELECT id, folder_id, name, rel_path, mime, size, sha256, storage_path, \
                thumbnail_path, source, captured_at, device_id, uploaded_by, version, \
                created_at, updated_at, deleted_at, recycled_at \
@@ -104,15 +110,27 @@ pub fn run_thumbnail_job(
         })?;
         rows.collect::<Result<Vec<_>, _>>()?
     };
+    let limit = batch_limit.unwrap_or(DEFAULT_THUMB_BATCH_LIMIT);
+    // 只取前 limit 个文件处理，其余跳过（下次 job 再处理）
+    let to_process = &files[..files.len().min(limit)];
+    let skipped = files.len() - to_process.len();
     let (mut ok, mut degraded, mut missing) = (0, 0, 0);
-    for f in files {
-        match generate_thumb(conn, &f, ThumbSize::S160, base_dir) {
+    for f in to_process {
+        match generate_thumb(conn, f, ThumbSize::S160, base_dir) {
             ThumbOutcome::Generated(_) => ok += 1,
             ThumbOutcome::DegradedCosmetic => degraded += 1,
             ThumbOutcome::Missing => missing += 1,
         }
     }
-    Ok((ok, degraded, missing))
+    Ok((ok, degraded, missing, skipped))
+}
+
+/// 便捷版本：使用默认限流值。
+pub fn run_thumbnail_job_default(
+    conn: &mut Connection,
+    base_dir: &Path,
+) -> Result<(usize, usize, usize, usize), rusqlite::Error> {
+    run_thumbnail_job(conn, base_dir, None)
 }
 
 #[cfg(test)]
@@ -128,5 +146,10 @@ mod tests {
         ));
         assert!(!looks_decodable(b"not an image", "image/png"));
         assert!(!looks_decodable(&[0xFF, 0xD8, 0xFF], "application/pdf"));
+    }
+
+    #[test]
+    fn batch_limit_constant() {
+        assert_eq!(DEFAULT_THUMB_BATCH_LIMIT, 50);
     }
 }

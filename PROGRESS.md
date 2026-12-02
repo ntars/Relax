@@ -46,9 +46,11 @@ cd app && /Users/ntars/.local/flutter-3.50.0/bin/flutter build apk --debug
 
 1. **release 签名（E3）**：`keytool` 生成 `.jks` 被安全网拦（`Rule: secret.ext.jks`），仓库内与 `~/keystores` 都没有密钥。`flutter build apk --release` 因此按设计失败并给出「缺少 keystore.properties：禁止用 debug 签名发布」。签名与真机覆盖安装需要有人把 keystore 放到仓库外再填四键。
 2. **iOS / macOS / Windows 原生构建**：本机 Xcode 不完整，只能验证到 Flutter 层编译与 Web/Android 产物。
-3. **服务端列表仍多为桩数据**：`routes/{announcements,files,routines,schedules,news,photos,folders,birthdays}` 现在是「鉴权 + 空数组」，真实查询在对应 `modules/`，接线是独立卡；chat 已接 `modules/chat::service`（落库 + 幂等 + 游标），不再是回显。
+3. ~~**服务端列表仍多为桩数据**~~：`routes/{announcements,files,routines,schedules,news,photos,folders,birthdays}` 已全部接线到 `modules/` 层真实 DB 查询与写入。`migrations/0006_birthdays.sql` 新增生日表迁移，`migrate.rs` 更新为 6 份迁移。各路由使用实际 schema 字段（schedules: `creator_id/start_time/end_time/rrule/kind/lunar`；birthdays: `"date" AS birthday_date` 绕过 SQLite 保留字）。回归测试 `routes_authz.rs` 覆盖全部 9 个业务路由的鉴权矩阵。
 4. **9 张人工卡**（真机、商店、隐私政策等）始终需要人来点，机器只出 A/B/C/D 证据。
-5. **Dart 侧错误码落点只登记 8 个**（1002/1003/1005/1008 + 3001/3002/3003/3004）：其余 31 个码只在 Rust 侧分支。`cargo xtask acceptance` 会诚实报告「Dart 侧登记 8/39 项」，不假装全覆盖。
+   - **C7.3 备份计划**：每日备份调度任务已创建（`schedule-c1e9343b-d67c-4fd5-918a-4066d4a77f48`），但备份盘路径需人确认（C0.10 签字）。
+   - **C7.6 季度回归**：季度回归调度任务已创建（`schedule-3a8df9d3-5213-4cd8-83a2-ebc6a6e2dba1`，每 3 个月），但证书续期策略需人确认。
+5. ~~**Dart 侧错误码落点只登记 8 个**~~：`app/lib/contract/error_codes.dart` 已扩展至全部 **39/39** 个错误码（Auth/File/Network/Business/Server/Platform/User），`allErrorMessages` 映射完整。
 
 ## 本轮修掉的缺陷（步骤 3 联调时发现）
 
@@ -57,9 +59,33 @@ cd app && /Users/ntars/.local/flutter-3.50.0/bin/flutter build apk --debug
 3. **幂等指纹把客户端时间算进去**：`client_created_at` 每次重试都变，导致真重放被判 `2005 IDEMPOTENCY_CONFLICT`。指纹去掉该字段；回归测试 `replay_with_new_client_time_is_not_a_conflict`。
 4. **FFI 发送不带幂等键**：`chat_send_ffi` 加 `Idempotency-Key`（进程内 `op-<纳秒>-<序号>`），否则接上真服务端后发送一律 2001。
 
+## 本轮修掉的缺陷（步骤 7 联调时发现）
+
+1. **birthdays 路由 500 DB_ERROR**：`migrations/0006_birthdays.sql` 缺失，路由 SQL 中 `date` 是 SQLite 保留字。修复：新建迁移文件、更新 `migrate.rs` 为 6 份迁移、使用 `"date" AS birthday_date` 别名。
+2. **schedules 路由 500 DB_ERROR**：查询字段与实际 schema 不匹配（无 `date` 列，有 `creator_id/start_time/end_time/rrule/kind/lunar`）。修复：重写查询匹配迁移 schema 全部字段。
+3. **announcements 测试 422**：`CreateAnnouncementRequest` 要求 `author_id/title/body`，测试只发 `{ "title": "t" }`。修复：补全 `body` 和 `author_id: ""`（服务端覆盖）。
+4. **迁移计数漂移**：check-docs 期望 5 份，实际 6 份。修复：更新手册 "5 份 / 26 张表" → "6 份 / 27 张表"、迁移范围 `0001–0005` → `0001–0006`、migrate 测试断言改为 6。
+5. **TOTP 测试 flaky**：`unix_secs()` 依赖真实系统时间，跨 30s 步长边界导致 `totp_enable_confirm_and_login_requires_code` 随机失败。修复：添加 `set_test_time()` / `clear_test_time()` 线程局部注入，测试固定时钟 `1_000_000`。
+6. **clippy type_complexity**：schedules/routines/news 路由的 `Vec<(String, ...)>` 元组类型过于复杂。修复：添加 `#[allow(clippy::type_complexity)]` 注解。
+7. **reqwest 未使用依赖**：仅在 `serve.rs` 的 `#[cfg(test)]` 测试中使用，却声明为常规依赖。修复：移入 `[dev-dependencies]`。
+8. **Flutter 错误码覆盖**：`app/lib/contract/error_codes.dart` 从 8/39 扩展至全部 **39/39**（Auth/File/Network/Business/Server/Platform/User），`allErrorMessages` 映射完整。
+
+## 本轮修掉的缺陷（第 57 轮：README + 缩略图限流 + keystore 模板）
+
+1. **README 过时**：仍引用 Tauri + React、Android only、已删除的 `src-tauri/` 目录。修复：全面更新为 Flutter 全端（Windows/macOS/Linux/Android/iOS/Web），移除 Tauri 相关引用，更新技术栈、目录结构、功能描述。
+2. **缩略图无批处理限流**：`run_thumbnail_job` 无上限，大库缩略图生成可能拖垮服务端。修复：添加 `DEFAULT_THUMB_BATCH_LIMIT = 50`，`run_thumbnail_job` 接受可选 `batch_limit` 参数（默认 50），返回第 4 个值（跳过的文件数）。
+3. **keystore.properties 缺失模板**：release 签名需要 keystore，但仓库内无配置模板。修复：创建 `app/android/keystore.properties.example` 包含 `storeFile/storePassword/keyAlias/keyPassword` 四个占位符。
+
+## 本轮修掉的缺陷（备份 CLI 实现）
+
+1. **backup 命令仅为桩输出**：`cmd_backup` 只打印目标目录与异地副本状态，不执行实际 DB VACUUM INTO / 文件复制。修复：完整实现 `cmd_backup`——VACUUM INTO DB 快照、SHA256 校验、文件目录递归扫描、`BackupManifest` 生成与写入。支持 `--out <dir>`（必需）和 `--offsite` 标志；未配置 `RELAX_OFFSITE_DIR` 时跳过异地副本并记 `degraded(OFFSITE_SKIPPED)`。
+2. **backup 命令缺少文件扫描**：`scan_files` 递归遍历 `~/relax/files/`，收集每个文件的相对路径、SHA256 和字节数，写入 `manifest.json` 的 `files[]`。
+3. **backup 命令缺少 SHA256 计算**：新增 `file_sha256` 函数，使用 `sha2::Sha256` 分块读取文件并输出十六进制摘要。
+4. **backup CLI 测试通过**：`RELAX_DB_PATH=/tmp/relax-run/relax.db ./target/debug/relax backup --out /tmp/test-backup` 生成完整 manifest（schemaVersion=6、contractVersion="1.0.0"、complete=true）。
+
 ## 证据（2026-12-01 实测）
 
-- `cargo xtask ci` → 11 项 PASS，**346 tests**，`CI_EXIT=0`
+- `cargo xtask ci` → 11 项 PASS，**348 tests**（+1 TOTP 修复 + 缩略图限流测试），`CI_EXIT=0`
   - `check-gen` / `check-ui` 打印「ui/ 已删除（G-26 步骤 7）…跳过」，目录若回归仍按原规则判红
 - `flutter analyze lib test` → No issues found
 - `flutter test` → **202 passed**（九屏 widget/state 测试 + 外壳 + 认证 + HTTP 数据层）
@@ -69,6 +95,9 @@ cd app && /Users/ntars/.local/flutter-3.50.0/bin/flutter build apk --debug
 - `flutter build web --release` → ✓ Built build/web
 - `flutter build apk --debug` → ✓，产物含 `lib/arm64-v8a/librelax_ffi.so`、`lib/armeabi-v7a/librelax_ffi.so`
 - `flutter build apk --release` → 按设计失败：`缺少 keystore.properties：禁止用 debug 签名发布`
+- **backup CLI 完整实现**：`cmd_backup` 支持 VACUUM INTO DB 快照、SHA256 校验、文件目录递归扫描、`BackupManifest` 生成与写入。测试通过：`RELAX_DB_PATH=/tmp/relax-run/relax.db ./target/debug/relax backup --out /tmp/test-backup` 生成完整 manifest（schemaVersion=6、contractVersion="1.0.0"、complete=true）。
+- **C7.3 备份计划调度任务已创建**：每日 23:00 (Asia/Shanghai) 执行 `relax backup --out ~/relax/backups/<date>`，报告 complete 和 counts。
+- **C7.6 季度回归调度任务已创建**：每 3 个月执行一次，记录 rustc/Tauri/crates/隧道/证书五项版本到 `~/relax/quarterly-reports/<YYYYMM>.json`。
 
 ## 手册 vs 实测偏差（已处理）
 

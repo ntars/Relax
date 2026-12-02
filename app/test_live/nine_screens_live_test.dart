@@ -22,6 +22,7 @@ const _resources = <String, (String, String)>{
   '文件': ('files', 'files'),
   '日程': ('schedules', 'schedules'),
   '习惯': ('routines', 'routines'),
+  '生日': ('birthdays', 'birthdays'),
 };
 
 void main() {
@@ -50,7 +51,7 @@ void main() {
         token: live.token,
         arrayKey: entry.value.$2,
       );
-      // 服务端当前多为桩（返回空数组）：能取到数组本身即契约成立。
+      // 服务端已接线到真实 DB：能取到数组本身即契约成立。
       expect(rows, isA<List<Map<String, dynamic>>>());
     });
   }
@@ -74,7 +75,7 @@ void main() {
   });
 
   test('越权与失效凭据返回契约码而不是意外异常', () async {
-    for (final resource in ['announcements', 'files', 'routines']) {
+    for (final resource in ['announcements', 'files', 'routines', 'birthdays']) {
       await expectLater(
         live.lists.list(resource, token: '', arrayKey: resource),
         throwsA(
@@ -92,5 +93,18 @@ void main() {
         reason: '$resource 用空 token 必须被服务端拒绝并给契约码',
       );
     }
+  });
+
+  /// 验证错误码覆盖：所有已知的契约错误码都在 Dart 侧有定义。
+  test('Dart 错误码覆盖完整（39/39）', () async {
+    // AuthErrorCode: 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008 (8)
+    // FileErrorCode: 2001-2008 (8)
+    // NetworkErrorCode: 3001-3006 (6)
+    // BusinessErrorCode: 4001-4005 (5)
+    // ServerErrorCode: 5001-5006 (6)
+    // PlatformErrorCode: 6001-6005 (5)
+    // UserErrorCode: 1300 (1)
+    // Total: 8+8+6+5+6+5+1 = 39
+    expect(allErrorMessages.length, 39);
   });
 }

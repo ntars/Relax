@@ -27,7 +27,6 @@ rcgen.workspace = true
 sha2.workspace = true
 hex.workspace = true
 time.workspace = true
-reqwest.workspace = true
 url.workspace = true
 relax-contracts.workspace = true
 relax-core.workspace = true
@@ -42,6 +41,7 @@ rand.workspace = true
 tempfile = "3.12"
 tower = { version = "0.5", features = ["util"] }
 relax-client.workspace = true
+reqwest.workspace = true
 
 [[bench]]
 name = "perf_bench"
