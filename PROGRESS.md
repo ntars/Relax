@@ -76,6 +76,10 @@ cd app && /Users/ntars/.local/flutter-3.50.0/bin/flutter build apk --debug
 2. **缩略图无批处理限流**：`run_thumbnail_job` 无上限，大库缩略图生成可能拖垮服务端。修复：添加 `DEFAULT_THUMB_BATCH_LIMIT = 50`，`run_thumbnail_job` 接受可选 `batch_limit` 参数（默认 50），返回第 4 个值（跳过的文件数）。
 3. **keystore.properties 缺失模板**：release 签名需要 keystore，但仓库内无配置模板。修复：创建 `app/android/keystore.properties.example` 包含 `storeFile/storePassword/keyAlias/keyPassword` 四个占位符。
 
+## 本轮修掉的缺陷（第 97+ 轮：重新创建调度任务）
+
+1. **C7.3/C7.6 调度任务被删除**：之前的 `schedule-c1e9343b-d67c-4fd5-918a-4066d4a77f48` 和 `schedule-3a8df9d3-5213-4cd8-83a2-ebc6a6e2dba1` 被外部删除。修复：重新创建 C7.3 每日备份（`schedule-01541246-b6b8-4c36-85a5-4eb62ed4817c`，每日 23:00 Asia/Shanghai）和 C7.6 季度回归（`schedule-7241d687-6f50-4c2f-a3b7-cb5605925062`，每 3 个月）。
+
 ## 本轮修掉的缺陷（备份 CLI 实现）
 
 1. **backup 命令仅为桩输出**：`cmd_backup` 只打印目标目录与异地副本状态，不执行实际 DB VACUUM INTO / 文件复制。修复：完整实现 `cmd_backup`——VACUUM INTO DB 快照、SHA256 校验、文件目录递归扫描、`BackupManifest` 生成与写入。支持 `--out <dir>`（必需）和 `--offsite` 标志；未配置 `RELAX_OFFSITE_DIR` 时跳过异地副本并记 `degraded(OFFSITE_SKIPPED)`。
