@@ -6,14 +6,14 @@
 
 **话题标签**（20 个，仅英文）：`android`、`axum`、`calendar`、`family`、`family-chat`、`file-sharing`、`home-cloud`、`home-server`、`household`、`instant-messaging`、`local-first`、`nas-alternative`、`no-cloud`、`photo-album`、`privacy`、`rust`、`self-hosted`、`sqlite`、`flutter`
 
-![Status](https://img.shields.io/badge/status-早期开发-yellow?style=flat-square)
+![Status](https://img.shields.io/badge/status-M0-M7%20auto%20done-blue?style=flat-square)
 ![Rust](https://img.shields.io/badge/rust-2021-b7410e?style=flat-square&logo=rust&logoColor=white)
 ![Flutter](https://img.shields.io/badge/flutter-3.50-blue?style=flat-square&logo=flutter&logoColor=white)
 [![License](https://img.shields.io/badge/license-Apache--2.0%20%2F%20MIT-blue?style=flat-square)](./LICENSE)
 
 面向家庭的聊天、日程、相册与网盘：装在家中常开的电脑上，每位成员用手机接入，消息、照片、日程与文件只存在这台机器里，不经过任何云。
 
-> **当前状态：早期开发。** 服务端路由骨架（鉴权、同步、聊天、公告、新闻、日程、文件、相册、例行事项、审计）已落地，业务闭环未完成；Flutter 全端客户端已完成（Windows/macOS/Linux/Android/iOS/Web），Android debug APK 已产出，release 签名与真机验收属 E3 人工环节。
+> **当前状态：`0.1.0`，G-26 迁移完成。** Rust 服务端与 Flutter 全端客户端已接入真实业务：`cargo xtask ci` 11 项 PASS / 348 tests，`flutter test` 202 passed，`test_live/nine_screens_live_test.dart` 10 passed，`flutter build web --release` 通过，Android debug APK 含双 ABI。M0–M7 自动卡已落地；release 签名、真机覆盖安装、家人上手等 9 张人工卡保留，见 `PROGRESS.md`。
 
 [快速开始](#八快速开始) · [安装与部署](#七安装与部署) · [核心功能](#三核心功能) · [证书](#95-证书) · [隧道](#96-隧道) · [备份与恢复](#97-备份与恢复) · [错误码](#104-错误码与退出码) · [已知问题](#十五已知问题与限制) · [版权与许可](#十九版权与许可)
 
@@ -33,7 +33,7 @@
 
 | 项 | 值 |
 |---|---|
-| 当前版本 | `0.1.0`（开发中，无独立 `CHANGELOG.md`） |
+| 当前版本 | `0.1.0`（M0–M7 自动卡完成；release 与真机项待人工） |
 | 维护状态 | 活跃开发，单人项目 |
 | 默认分支 | `main` |
 | 许可 | Apache-2.0（代码）+ MIT（文档与契约） |
@@ -48,7 +48,7 @@
 
 **核心思路**：单进程、单主机的服务端（`relax serve`）持有全部数据与业务逻辑，客户端只负责渲染与调用。业务逻辑全部在 Rust 侧，Flutter 端不得发起网络请求、不得直接读写 SQLite、不得持久化令牌——「数据主权」由架构保证，而不是靠承诺。
 
-> 服务端已具备鉴权、同步、聊天、公告、新闻、日程、文件、相册、例行事项与审计等模块；安全矩阵 11 条、6 项性能预算（sync 4 项实测）均有门禁。Android debug APK 已产出（含双 ABI），release 签名与真机验收属于 E3 人工环节，见 [FAQ](#faq) 与 `artefacts/BASELINE.md`。
+> 服务端与 Flutter 全端客户端已接通真实业务：鉴权、同步、聊天、公告、新闻、日程、文件、相册、例行事项与审计均有实际 DB 查询与写入；安全矩阵 11 条、6 项性能预算（sync 4 项实测）均有门禁。Android debug APK 已产出（含双 ABI），release 签名与真机验收属于 E3 人工环节，见 [§十五 已知问题与限制](#十五已知问题与限制) 与 `artefacts/BASELINE.md`。
 
 **适用场景**
 
@@ -516,7 +516,7 @@ A：属 E3 人工卡，按附录 C/D 走查并计时，写进 `artefacts/BASELIN
 
 ## 十六、更新日志
 
-版本遵循语义化版本与 Keep a Changelog。`0.1.0` 为当前开发版本，尚无独立 `CHANGELOG.md`。
+版本遵循语义化版本与 Keep a Changelog。`0.1.0` 为当前版本；自动卡已收口，人工卡与验收证据见 `PROGRESS.md`。尚无独立 `CHANGELOG.md`。
 
 ---
 
@@ -526,13 +526,13 @@ A：属 E3 人工卡，按附录 C/D 走查并计时，写进 `artefacts/BASELIN
 
 | # | 计划项 | 状态 | 目标版本 |
 |---|---|---|---|
-| 1 | 聊天与日程业务闭环（当前只有路由骨架） | 进行中 | 0.2.0 |
-| 2 | 相册自动备份去重（充电 + Wi-Fi 条件触发） | 进行中 | 0.2.0 |
-| 3 | Android APK release 版发布（双 ABI 分包，≤40 MB） | 未开始（需 keystore） | 0.3.0 |
+| 1 | 聊天与日程业务闭环 | 代码完成；真机与家人上手属人工卡 | 0.2.0 |
+| 2 | 相册自动备份去重（充电 + Wi-Fi 条件触发） | 代码落地；条件触发待真机 | 0.2.0 |
+| 3 | Android APK release 版发布（双 ABI 分包，≤40 MB） | 待 keystore 与签名 | 0.3.0 |
 | 4 | 真机验收：覆盖安装、耗电、SSE 10 min（E3 人工） | 未做 | 0.3.0 |
-| 5 | `doctor` 接入隧道自动探测（当前为黄项） | 未开始 | 0.3.0 |
-| 6 | 备份 50 GiB / 恢复 45 min 预算真机实测 | 未做 | 0.3.0 |
-| 7 | 剩余 4 项性能预算（冷启动、RSS、耗电、吞吐） | 未做 | 0.4.0 |
+| 5 | `doctor` 接入隧道自动探测 | 未开始（当前为黄项） | 0.3.0 |
+| 6 | 备份 50 GiB / 恢复 45 min 预算真机实测 | 未做（E3） | 0.3.0 |
+| 7 | 剩余 4 项性能预算（冷启动、RSS、耗电、吞吐） | 未做（E3） | 0.4.0 |
 | 8 | iOS / macOS / Windows 原生构建验证 | 未做（需完整 Xcode） | 0.3.0 |
 
 ---

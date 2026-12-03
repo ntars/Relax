@@ -2,20 +2,20 @@
 
 # Relax
 
-**Description**: `悠然 Relax：面向家庭的聊天、日程、相册与网盘——装在常开的家用电脑或 NAS 上，每位成员用手机接入，消息、照片、日程与文件只存在这台机器里，不经过任何云。 | Relax: chat, calendar, albums and files for the household, self-hosted on your own computer with no cloud involved.`
+**Description**: `Relax: chat, calendar, albums and files for the household, self-hosted on your own computer with no cloud involved.`
 
-**Topics**: `android` `axum` `calendar` `family` `family-chat` `file-sharing` `home-cloud` `home-server` `household` `instant-messaging` `local-first` `nas-alternative` `no-cloud` `photo-album` `privacy` `react` `rust` `self-hosted` `sqlite` `tauri`
+**Topics**: `android` `axum` `calendar` `family` `family-chat` `file-sharing` `home-cloud` `home-server` `household` `instant-messaging` `local-first` `nas-alternative` `no-cloud` `photo-album` `privacy` `rust` `self-hosted` `sqlite` `flutter`
 
-![Status](https://img.shields.io/badge/status-early%20development-yellow?style=flat-square)
+![Status](https://img.shields.io/badge/status-M0-M7%20auto%20done-blue?style=flat-square)
 ![Rust](https://img.shields.io/badge/rust-2021-b7410e?style=flat-square&logo=rust&logoColor=white)
-![Tauri](https://img.shields.io/badge/tauri-2-24c8db?style=flat-square&logo=tauri&logoColor=white)
+![Flutter](https://img.shields.io/badge/flutter-3.50-blue?style=flat-square&logo=flutter&logoColor=white)
 [![License](https://img.shields.io/badge/license-Apache--2.0%20%2F%20MIT-blue?style=flat-square)](./LICENSE)
 
 Chat, calendar, albums and file storage for the household: installed on the always-on computer at home, every family member connects from a phone, and messages, photos, schedules and files stay on that machine, never through a cloud.
 
-> **Current state: early development.** The server route skeleton (auth, sync, chat, announcements, news, schedules, files, albums, routines, audit) is in place; the business loop is incomplete. The Android client is unreleased, there is no APK, and no on-device acceptance has been done.
+> **Current state: `0.1.0`, G-26 migration complete.** The Rust server and the Flutter clients are connected to real business data: `cargo xtask ci` 11 gates PASS / 348 tests, `flutter test` 202 passed, `test_live/nine_screens_live_test.dart` 10 passed, `flutter build web --release` succeeds, and the Android debug APK contains both ABIs. All automated M0–M7 cards are done; nine manual cards covering release signing, on-device upgrade and family onboarding remain. See `PROGRESS.md`.
 
-[Quick Start](#8-quick-start) · [Installation](#7-installation-and-deployment) · [Core Features](#3-core-features) · [Certificates](#95-certificates) · [Tunnels](#96-tunnels) · [Backup and Restore](#97-backup-and-restore) · [Error Codes](#104-error-and-exit-codes) · [Known Issues](#15-known-issues-and-limitations) · [Licence](#19-copyright-and-licence)
+[Quick Start](#8-quick-start) · [Installation](#7-installation-and-deployment) · [Core Features](#3-core-features) · [Certificates](#95-certificates) · [Tunnels](#96-tunnels) · [Backup and Restore](#97-backup-and-restore) · [Known Issues](#15-known-issues-and-limitations) · [Licence](#19-copyright-and-licence)
 
 ---
 
@@ -29,201 +29,203 @@ Chat, calendar, albums and file storage for the household: installed on the alwa
 
 - Not a cloud service — no hosted version, no multi-tenancy, no horizontal scaling.
 - Not a public community — no public sign-up, invitation codes only.
-- Not an iOS app — one complete Android path only.
+- Not a cloud drive replacement for the open internet — it is designed for one household.
 
 | Item | Value |
 |---|---|
-| Version | `0.1.0` (in development, no standalone `CHANGELOG.md` yet) |
+| Version | `0.1.0` (automated M0–M7 cards done; release and on-device items await manual cards) |
 | Maintenance | Active, single maintainer |
 | Default branch | `main` |
 | Licence | Apache-2.0 (code) + MIT (docs and contracts) |
 | Server platforms | macOS / Linux |
-| Client platform | Android API 24+ |
+| Client platforms | Flutter: Android API 24+ · iOS 15+ · Windows 10+ · macOS 12+ · Linux (glibc 2.31+) · Web (Chrome/Edge 100+) |
 
 ---
 
 ## 2. Introduction
 
-Family communication is scattered across several IMs, calendars, cloud drives, and photo services: messages sit on someone else's server, photos are uploaded to someone else's cloud, and schedules are kept separately. Relax fixes that by **bringing a family's chat, announcements, news, schedules, files, and photos onto one home computer**, accessed from Android clients, with data never leaving the house.
+Family communication is scattered across IMs, calendars, cloud drives and photo services. Relax brings chat, announcements, news, schedules, files and photos onto one home computer, accessed from Flutter clients, with data never leaving the house.
 
-**Core idea**: a single-process, single-host server (`cargo run -p relax-server`) owns all data and business logic; clients only render and call. Business logic lives entirely in Rust — the frontend may not make network requests, touch SQLite, or persist tokens, so "data sovereignty" is guaranteed by architecture rather than by promise.
+**Core idea**: a single-process, single-host server (`relax serve`) owns all data and business logic; clients only render and call. Business logic lives entirely in Rust — the frontend may not make network requests, touch SQLite, or persist tokens. Data sovereignty is guaranteed by architecture, not by promise.
 
-> This repository is at **scaffold stage**: the workspace, contracts, data-model drafts, and frontend skeleton are in place, while server and client logic are still being built. This README describes the target shape and the constraints already in place; unimplemented capabilities are explicitly labeled below.
+> The server modules for auth, sync, chat, announcements, news, schedules, files, albums, routines and audit use real DB queries and writes. The security matrix has 11 checked cases; six performance budgets are declared, with four sync items measured. The Android debug APK contains both ABIs; release signing and on-device acceptance are E3 manual cards.
 
 **When it fits**
 
-- A household or small group of 3–10 people that wants chat, schedules, files, and photos in one place.
+- A household or small group of 3–10 people that wants chat, schedules, files and photos in one place.
 - A home with an always-on computer that can accept LAN access or a self-hosted tunnel.
 - Anyone who cares about data sovereignty and does not want family photos and conversations in a third-party cloud.
 
 **When it does not fit**
 
-- iPhone users: the project targets Android only and does not cover iOS.
-- A public community with open registration: there is no public sign-up endpoint.
-- Multi-region, horizontally scaled deployments: the design target is one host, one process.
+- Public sign-up: there is no public registration endpoint.
+- Multi-region or horizontally scaled deployments: the design target is one host, one process.
 
 ### Strengths and Limits
 
-**Strengths**
-
 | Strength | Detail | Verification |
-| --- | --- | --- |
-| Data stays home | Data lives only on the home computer and backup media | LAN still works with the WAN off |
-| Business logic in Rust | Frontend only renders and calls `invoke()` | `cargo xtask check-ui` static gate |
-| Offline-capable | Messages queue in an outbox and submit idempotently | Speak offline, reconnect, `opId` dedupes |
+|---|---|---|
+| Data stays home | Data lives only on the home computer and backup media | Disconnect the WAN; the LAN still works |
+| Business logic in Rust | Flutter clients render and call through FFI | `cargo xtask ci` 11 gates PASS |
+| Offline-capable | Messages queue in an outbox and submit idempotently | Send offline, reconnect, `opId` dedupes |
 | Restorable | Backups carry a manifest and sha256; four counts match after restore | `relax doctor` / restore preview |
 
-**Limits**
-
 | Limit | Scope | Workaround |
-| --- | --- | --- |
-| Android only | iPhone users cannot use it | Use an existing IM for notifications |
-| Needs your own server | No hosted version | Any always-on computer works |
-| Still scaffold | Business logic incomplete | Not for daily use yet |
+|---|---|---|
+| On-device steps are manual | Upgrade, battery and SSE checks need real hardware | Follow the E3 cards |
+| Web does not pin certificates | Browsers do not expose a custom trust chain | Desktop/mobile use FFI with the embedded CA |
+
+---
 
 ## 3. Core Features
 
-Target capabilities; **none are implemented at scaffold stage**:
+- **Group chat**: text messages, @ mentions, offline outbox, idempotent submission by `opId`, SSE realtime push.
+- **Announcements**: publish, edit, delete; 30-day recycle bin and administrator restore.
+- **News aggregation**: source management, scheduled fetching, client display.
+- **Schedules**: household and personal routines, shared calendar, birthday reminders.
+- **Files and albums**: chunked upload, resumable transfer, SHA256 verification; photo backup with deduplication.
+- **Roles and permissions**: OWNER / ADMIN / MEMBER / CHILD / GUEST; server middleware checks `contracts/capabilities.json`.
+- **Operations**: `doctor`, `migrate`, `backup`, `restore` and backup preview.
 
-- **Group chat**: text messages, @mentions, offline outbox, idempotent submission by `opId`, SSE realtime push.
-- **Announcements**: publish, edit, delete; 30-day recycle bin with admin restore.
-- **News aggregation**: manage sources, fetch on a schedule, display in the client.
-- **Schedules**: family and personal routines, shared calendar, birthday reminders via `AlarmManager`.
-- **Files and albums**: chunked upload, resumable transfer, SHA256 verification; automatic photo backup on charge + Wi-Fi with deduplication.
-- **Roles and permissions**: OWNER / ADMIN / MEMBER / CHILD / GUEST, with a capability array issued by the server.
-- **Operations**: `doctor`, `migrate`, `restore` commands and backup preview.
+---
 
 ## 4. Core Characteristics
 
 ### Data-sovereign single-host architecture
 
 - **Value**: family photos and conversations should not become a cloud provider's asset.
-- **Implementation**: `crates/relax-server` runs axum + tokio in one process with a single `tokio-rusqlite` writer; data lives under local `data/`.
+- **Implementation**: `crates/relax-server` runs axum + tokio in one process with a single writer; data lives under local `data/`.
 - **Difference**: no object storage or managed database; a backup is a directory copy plus a manifest.
-- **Evidence**: architecture in section 2.1 of the development manual (single source: `/Users/ntars/Temp/开发手册/Relax-开发手册.md`); envelope and error codes in `contracts/`.
+- **Evidence**: `crates/relax-server/src/db.rs`, `contracts/`.
 
 ### Five locks keeping logic in Rust
 
-- **Value**: a Tauri WebView can make requests natively; without constraints, "logic in Rust" degrades into a slogan.
-- **Implementation**: call surface narrowed to `invoke()`, a static gate, runtime CSP, strict TypeScript, and zero frontend persistence.
-- **Difference**: `cargo xtask check-ui` fails on banned symbols.
-- **Evidence**: five locks in the manual section 2.2; gates in `docs/gatekeeping.md`.
+- **Value**: Flutter clients can open sockets naturally; without constraints, "logic in Rust" degrades into a slogan.
+- **Implementation**: FFI calls are confined to `lib/data/`; static gates (`check-flutter`), Dart strict mode, and zero frontend persistence complete the boundary.
+- **Evidence**: `cargo xtask ci` fails on banned symbols; `app/analysis_options.yaml`.
 
 ### Offline-first idempotent sync
 
 - **Value**: home networks are flaky; messages and uploads must not be lost or duplicated.
-- **Implementation**: messages enter an outbox and submit idempotently by `opId`; chunked uploads retry only failed chunks.
-- **Difference**: SSE reconnection triggers sync instead of polling.
-- **Evidence**: sync contract in manual section 3.6; realtime channel in 3.8.
+- **Implementation**: messages enter an outbox and submit idempotently by `opId`; chunked uploads retry only failed chunks; SSE reconnect triggers sync.
+- **Evidence**: `crates/relax-server/src/modules/sync/`, `crates/relax-server/tests/security.rs`.
+
+---
 
 ## 5. Design Details and Engineering Trade-offs
 
-### Why Android only
+### Why Flutter for every client
 
-- **Scenario**: household devices are predominantly Android; iOS needs another system-capability plugin.
-- **Approach**: build Android first, with no iOS branch.
-- **Reason**: finish one path well instead of shipping two half-done shells.
+Household devices are diverse (Android / iOS / Windows / macOS / Linux / Web). Flutter covers all of them with one codebase; the server stays unchanged.
 
 ### Why a single writer
 
-- **Scenario**: a household has low write concurrency but high consistency requirements.
-- **Approach**: one `tokio-rusqlite` writer, reads from a pool.
-- **Reason**: single-writer SQLite is simpler and more reliable; a household needs no sharding.
+Household write concurrency is low but consistency requirements are high. Single-writer SQLite is simpler and more reliable; sharding solves a problem this project does not have.
 
 ### Why no public registration
 
-- **Scenario**: an open sign-up on a self-hosted service invites scanning and abuse.
-- **Approach**: invitation codes only, public entry closed by default.
-- **Reason**: a family service should minimize its attack surface.
+Open sign-up on a self-hosted service invites scanning and abuse. Invitation codes only; the public entry stays closed.
+
+---
 
 ## 6. Technology Stack and Dependencies
 
 | Category | Technology | Version | Purpose |
-| --- | --- | --- | --- |
+|---|---|---|---|
 | Runtime | Rust | 2021 edition | All business logic |
 | Async runtime | tokio | 1.40+ | The only runtime in the project |
 | HTTP server | axum | 0.7+ | Routing and middleware |
-| Database | SQLite (rusqlite / tokio-rusqlite) | bundled | Local persistence |
-| Desktop/mobile shell | Tauri | 2.x | Android shell and IPC |
-| Frontend | React + TypeScript | strict mode | Render and `invoke()` only |
-| Realtime | SSE | — | Server push |
+| Database | SQLite (rusqlite) | bundled | Local persistence |
+| FFI bridge | flutter_rust_bridge | latest | Rust ↔ Dart calls |
+| Client framework | Flutter | 3.50+ | All six client targets |
+| Realtime channel | SSE | — | Server push |
 
-Dependency details and licenses: see [NOTICE](./NOTICE); version ranges: `contracts/version-ranges.toml`.
+Dependency details and licences: [NOTICE](./NOTICE); version ranges: `contracts/version-ranges.toml`.
+
+---
 
 ## 7. Installation and Deployment
 
-Requirements: Rust 2021 toolchain, Node.js 18+, and Tauri 2 Android build dependencies (Android SDK / NDK, API 24+).
+### Server (macOS launchd user agent)
+
+```bash
+bash deploy/launchd/install.sh
+launchctl print gui/$(id -u)/dev.relax.server
+```
+
+Uninstall (stops the service; data is preserved):
+
+```bash
+bash deploy/launchd/uninstall.sh
+```
+
+### Server (manual foreground)
+
+```bash
+cargo run --release -p relax-server --bin relax -- serve --host 127.0.0.1 --port 8443
+cargo run --release -p relax-server --bin relax -- serve --insecure-http --host 127.0.0.1 --port 3000
+```
+
+Migrations run through `relax migrate [--db PATH]`; `relax serve` ensures the schema is ready. Exit codes: `0` success / `2` bad input / `5` missing certificate / `6` bind failure.
+
+### Flutter clients
+
+Flutter builds cover Windows / macOS / Linux / Android / iOS / Web. Release artifacts come from `cargo xtask release --sign` (two APKs + tar.gz + `SHA256SUMS` + `MANIFEST.json`) under `artefacts/`. The versionCode source of truth is `app/pubspec.yaml`; use `cargo xtask apk-upgrade-check` before upgrading.
+
+### Upgrade and uninstall
+
+- Upgrade: `git pull` → rebuild → reinstall the server; upgrade clients with incrementing versionCode.
+- Uninstall: `bash deploy/launchd/uninstall.sh`; data remains in `~/relax/`.
+- Complete removal is manual and irreversible: `rm -rf ~/relax` plus backup copies.
+
+---
+
+## 8. Quick Start
 
 ```bash
 git clone https://github.com/ntars/Relax.git
 cd Relax
-cargo build
+cargo build --release
+cargo run --release -p relax-server --bin relax -- serve
 ```
 
-Verify:
+The server listens on `127.0.0.1:8443` with HTTPS by default. Certificates come from `deploy/certs/server.pem` and `server.key`. Bare `0.0.0.0` / `::` binding is refused. Missing certificates cause exit code 5.
 
 ```bash
-cargo test
+curl -sk https://127.0.0.1:8443/api/v1/health
+# ok
 ```
 
-Expected output:
-
-```text
-test result: ok.
-```
-
-No server package or Android APK yet; this is a scaffold. Upgrade: `git pull`. Uninstall: delete the directory and `data/`.
-
-## 8. Quick Start
-
-Minimal runnable example (current scaffold):
+Use `--insecure-http` only for local debugging on port 3000; never expose it. Twelve-item doctor report:
 
 ```bash
-cd Relax
-cargo run
+cargo run --release -p relax-server --bin relax -- doctor
+cargo run --release -p relax-server --bin relax -- doctor --json
 ```
 
-Expected output:
-
-```text
-Hello, world!
-```
-
-Planned server start:
-
-```bash
-cargo run -p relax-server -- serve
-```
+---
 
 ## 9. Configuration
 
-Configuration lives in `config.local.json` (template: `config.local.json.example`). Files containing secrets must be `0600` and must never be committed.
+Configuration lives in `config.local.json` (template: `config.local.json.example`). Secret-bearing files must be `0600` and never committed.
 
-| Key | Type | Default | Required | Range | Purpose | Example |
-|---|---|---|---|---|---|---|
-| `listen.host` | string | `127.0.0.1` | No | valid host | Listen address. **`0.0.0.0` / `::` bare binding is refused** | `"127.0.0.1"` |
-| `listen.port` | integer | `8443` (HTTPS) / `3000` (`--insecure-http`) | No | 1–65535 | Listen port | `8443` |
-| `dataDir` | string | `data` | No | path | Root for database and attachments | `"data"` |
-| `tunnelMode` | string | `none` | No | `none` / custom | Tunnel mode marker, used only for `doctor` hints | `"none"` |
-| `feedAllowlist` | string[] | `[]` | No | URL list | SSRF allowlist for news fetching; anything else is rejected | `["https://example.com/feed.xml"]` |
-| `backup.localDir` | string | `data/backups/local` | No | path | Local backup directory | — |
-| `backup.offsiteDir` | string | `data/backups/offsite` | No | path | Offsite copy directory (used with `--offsite`) | — |
-| `backup.dailyHour` | integer | `3` | No | 0–23 | Hour of the daily automatic backup | `3` |
-| `secret` | string | empty | No | random string | Master secret. Empty means generated on first start | — |
+| Key | Type | Default | Purpose |
+|---|---|---|---|
+| `listen.host` | string | `127.0.0.1` | Listen address; bare `0.0.0.0` / `::` is refused |
+| `listen.port` | integer | `8443` / `3000` | HTTPS / insecure local port |
+| `dataDir` | string | `data` | Database and attachment root |
+| `tunnelMode` | string | `none` | Tunnel marker used in `doctor` hints |
+| `feedAllowlist` | string[] | `[]` | SSRF allowlist for news fetching |
+| `backup.localDir` | string | `data/backups/local` | Local backup directory |
+| `backup.offsiteDir` | string | `data/backups/offsite` | Offsite copy directory |
+| `backup.dailyHour` | integer | `3` | Daily backup hour |
+| `secret` | string | empty | Master secret; empty means generated on first start |
 
-**Environment variables** (override the config file):
-
-| Variable | Purpose |
-|---|---|
-| `RELAX_DB_PATH` | Override the database path (default `data/relax.db`) |
-| `RELAX_SECRET` | Inject the master secret (the fallback is for local development only) |
-| `RELAX_MANUAL` | Point at the development manual for `cargo xtask check-docs` |
-
-**Precedence**: environment variables > `config.local.json` > built-in defaults. **Hot reload**: not supported. Restart `relax serve` after changing config; after changing certificates rerun `gen-cert` and rebuild the APK.
+Environment overrides: `RELAX_DB_PATH`, `RELAX_SECRET`, `RELAX_MANUAL`. Precedence: environment > config file > defaults. Hot reload: no; restart after changes.
 
 ### 9.5 Certificates
 
-Relax uses a private CA plus a leaf certificate for HTTPS; clients trust only the embedded CA. Generate with:
+Relax uses a private CA plus a leaf certificate; clients trust only the embedded CA.
 
 ```bash
 cargo run --release -p relax-server --bin relax -- gen-cert \
@@ -232,48 +234,29 @@ cargo run --release -p relax-server --bin relax -- gen-cert \
   --days 825
 ```
 
-- **The SAN must cover every host the client actually reaches**: LAN IP, `relax.local`, the tunnel hostname. A missing entry surfaces on device as `3002 TLS_UNTRUSTED`, and the client does not retry.
-- The CA and private keys (`*.key`) stay local and are **never committed** (already excluded by `.gitignore`); embed the CA into the client.
-- `doctor` checks remaining certificate days (<30 is a warning) and SAN coverage. Rerun `gen-cert` and rebuild the APK before expiry.
-- A certificate not issued by this CA makes the client report `3002` and stop retrying (security matrix item 8, verified by an actual run).
+SAN must cover every host a client reaches. A missing host surfaces as `3002 TLS_UNTRUSTED`, and the client does not retry. CA and private keys stay local and are never committed.
 
 ### 9.6 Tunnels
 
-Design goal: the home computer stays on and is used directly on the LAN; external access goes through a user-built tunnel (Cloudflare Tunnel / frp / Tailscale, etc.). **Relax does not ship a tunnel service.**
-
-- The client address is the tunnel's public host; that host must be in the certificate SAN, otherwise `3002`.
-- The `doctor` tunnel-connectivity item is a warning (no automatic probing in the current version); confirm port reachability manually.
-- When the tunnel drops, the client goes offline and messages enter the outbox; on recovery the SSE reconnect triggers sync with no message loss.
-- Do not enable public sign-up at the public entry point (`6002 PUBLIC_SIGNUP_DISABLED`); a household service should minimise its attack surface.
+Relax does not ship a tunnel service. Use Cloudflare Tunnel, frp, Tailscale or another self-managed tunnel. The public host must be in the certificate SAN. `doctor` currently marks tunnel connectivity as a manual yellow item.
 
 ### 9.7 Backup and Restore
 
-**Backup**:
-
 ```bash
 cargo run --release -p relax-server --bin relax -- backup --out /Volumes/backup/relax
-# Offsite copy (optional, flagged separately in the report)
-cargo run --release -p relax-server --bin relax -- backup --out /Volumes/backup/relax --offsite
+cargo run --release -p relax-server --bin relax -- restore \
+  --manifest /Volumes/backup/relax/MANIFEST.json --verify-only
 ```
 
-The output directory holds a data copy plus `MANIFEST.json` and `SHA256SUMS`; when the report says `complete=false` there is always a non-empty `degraded` array (honesty invariant). Budget: 50 GiB on a real disk in ≤30 min (20% over counts as over budget, 50% over blocks release).
+Backups contain a data copy, `MANIFEST.json` and `SHA256SUMS`. A `complete=false` report always has a non-empty `degraded` array. The delete-database → restore → family-access drill is an E3 manual card.
 
-**Restore**:
-
-```bash
-# Verify only first (no data changes)
-cargo run --release -p relax-server --bin relax -- restore --manifest /Volumes/backup/relax/MANIFEST.json --verify-only
-# Restore for real
-cargo run --release -p relax-server --bin relax -- restore --manifest /Volumes/backup/relax/MANIFEST.json --target data/relax.db
-```
-
-Restore recomputes all sha256 values; budget ≤45 min. The drill of deleting the database, restoring, and having family members regain access is a manual E3 card.
+---
 
 ## 10. API and Module Reference
 
 ### 10.1 Uniform envelope
 
-Every endpoint returns `{"ok": bool, "data": ..., "error": {...}}`; the contract source of truth is `contracts/api-envelope.schema.json`.
+Every endpoint returns `{"ok": bool, "data": ..., "error": {...}}`. The contract source of truth is `contracts/api-envelope.schema.json`.
 
 ### 10.2 Route groups
 
@@ -283,211 +266,152 @@ Every endpoint returns `{"ok": bool, "data": ..., "error": {...}}`; the contract
 | `/api/v1/auth` | Auth | Login, TOTP, device binding and revocation |
 | `/api/v1/sync` | Sync | push / pull, idempotent by `opId` |
 | `/api/v1/chat` | Chat | Text messages, @ mentions |
-| `/api/v1/announcements` | Announcements | Publish / edit / delete, 30-day recycle bin |
-| `/api/v1/news` | News aggregation | Source management, scheduled fetching |
-| `/api/v1/schedules` | Schedules | Household and personal routines, shared calendar |
-| `/api/v1/files` | Files | Chunked upload, resume, SHA256 verification |
-| `/api/v1/albums` | Albums | Photo backup and de-duplication |
+| `/api/v1/announcements` | Announcements | Publish / edit / delete, recycle bin |
+| `/api/v1/news` | News | Source management and scheduled fetching |
+| `/api/v1/schedules` | Schedules | Household and personal schedules |
+| `/api/v1/files` | Files | Chunked upload, resume, SHA256 |
+| `/api/v1/albums` | Albums | Photo backup and deduplication |
 | `/api/v1/routines` | Routines | Recurring tasks |
 | `/api/v1/audit` | Audit | OWNER-accessible |
 
 ### 10.3 Realtime channel
 
-SSE (Server-Sent Events). A reconnect triggers one full sync; an expired cursor returns `3004 CURSOR_EXPIRED` and the client must resync from scratch.
+SSE. Reconnect triggers a full sync. An expired cursor returns `3004 CURSOR_EXPIRED`.
 
 ### 10.4 Error and exit codes
 
-Error codes are a stable contract; the source of truth is `contracts/error-codes.json` (39 entries, including `1300` user cancelled). The frontend copy is generated into `ui/src/gen/error-codes.ts`, and `cargo xtask acceptance --honesty` checks cross-side consistency.
-
-| Code | Name | HTTP | User action |
-| --- | --- | --- | --- |
-| 1001 | UNAUTHENTICATED | 401 | Sign in again |
-| 1002 | BAD_CREDENTIALS | 401 | Check the password |
-| 1003 | TOTP_REQUIRED | 401 | Enter the code |
-| 1004 | TOTP_INVALID | 401 | Re-enter |
-| 1005 | INVITE_INVALID | 400 | Ask an admin for a new code |
-| 1006 | FORBIDDEN | 403 | Contact an admin |
-| 1007 | LOCKED | 423 | Retry after 15 minutes |
-| 1008 | DEVICE_REVOKED | 403 | Rebind the device |
-| 2001 | MISSING_PARAM | 400 | Check the request |
-| 2002 | INVALID_PARAM | 400 | Check the request |
-| 2003 | NOT_FOUND | 404 | Refresh the list |
-| 2004 | VERSION_CONFLICT | 409 | Refresh and retry |
-| 2005 | IDEMPOTENCY_CONFLICT | 409 | Do not reuse `opId` |
-| 2006 | QUOTA_EXCEEDED | 413 | Clean up files or contact an admin |
-| 2007 | UNSUPPORTED_MEDIA | 415 | Change format |
-| 2008 | FOLDER_NOT_EMPTY | 409 | Empty it first |
-| 3001 | SERVER_UNREACHABLE | 503 | Check network / tunnel |
-| 3002 | TLS_UNTRUSTED | 495 | Reinstall the certificate or APK (no retry) |
-| 3003 | CONTRACT_MISMATCH | 426 | Upgrade APK or server (no retry) |
-| 3004 | CURSOR_EXPIRED | 410 | Full resync |
-| 3005 | UPLOAD_INTERRUPTED | 409 | Resume |
-| 3006 | CHUNK_SHA_MISMATCH | 400 | Re-upload that chunk |
-| 4001 | ALREADY_DELETED | 410 | Restore from the recycle bin |
-| 4002 | SCHEDULE_CONFLICT | 409 | Change the time |
-| 4003 | OCCURRENCE_EXPIRED | 410 | Ignore |
-| 4004 | FEED_UNREACHABLE | 502 | Admin checks the source |
-| 4005 | LUNAR_OUT_OF_RANGE | 400 | Use the Gregorian date |
-| 5001 | DB_ERROR | 500 | Check `doctor` logs |
-| 5002 | STORAGE_WRITE_FAILED | 500 | Check disk space |
-| 5003 | PUSH_FAILED | 502 | Retried automatically after reconnect |
-| 5004 | BACKUP_FAILED | 500 | Check the report's `degraded` |
-| 5005 | FEED_PARSE_FAILED | 502 | Admin switches the source |
-| 5006 | CONFIG_MISSING | 500 | Run `doctor` |
-| 6001 | PLATFORM_UNSUPPORTED | 501 | Use the Android client |
-| 6002 | PUBLIC_SIGNUP_DISABLED | 403 | Use an invitation code |
-| 6003 | EXTERNAL_SHARE_DISABLED | 403 | Household-internal use only |
-| 6004 | FEATURE_NOT_ENABLED | 501 | See the deferred list |
-| 6005 | WEBVIEW_TOO_OLD | 501 | Update Android System WebView |
-| 1300 | USER_CANCELLED | 499 | — |
+`contracts/error-codes.json` is the source of truth: 39 stable codes including `1300` user cancelled. Flutter receives generated code under `app/lib/contract/error_codes.dart`; `cargo xtask acceptance --honesty` checks cross-side consistency.
 
 Exit codes: `0` success / `1` unclassified / `2` bad input / `3` not implemented / `4` unsupported / `5` missing dependency / `6` build or migration failure / `7` validation failure / `130` interrupted.
 
 ### 10.5 Rate limits and quotas
 
-| Item | Policy |
-|---|---|
-| TOTP failures | Locked after 5, `1007 LOCKED`, auto-unlock after 15 minutes |
-| Single file size | Over the limit returns `2006 QUOTA_EXCEEDED` |
-| News fetching | Only domains in `feedAllowlist`; anything else is `2002` |
-| Public sign-up | Permanently disabled, `6002 PUBLIC_SIGNUP_DISABLED` |
+TOTP failures lock the account for 15 minutes (`1007 LOCKED`). Oversized uploads return `2006 QUOTA_EXCEEDED`. News fetching only accepts `feedAllowlist` domains. Public sign-up is permanently disabled (`6002`).
+
+---
 
 ## 11. Project Layout
 
 ```text
 Relax/
-├── crates/                     Six crates
-│   ├── relax-core/             Domain model: calendar, lunar, RRULE, validation, reports
-│   ├── relax-contracts/        Contract types (one per contracts/*.json)
-│   ├── relax-contract/         Contract validation
-│   ├── relax-server/           Server: axum + tokio, single process
-│   │   └── src/modules/        admin / announcements / audit / chat / files
-│   │                           news / notifications / restore / routines
-│   │                           schedules / sync
-│   ├── relax-client/           Client logic
-│   └── relax-xtask/            Gates: check-ui / check-docs / check-gen /
-│                               check-version / check-size / check-no-skips
-├── src-tauri/                  Tauri 2 shell (Android)
-├── ui/                         React + TypeScript frontend
-│   └── src/gen/                Contract-generated TS (never hand-edited)
-├── contracts/                  13 contract JSON files + version-ranges.toml
-├── migrations/                 SQLite schema migrations
-├── deploy/                     launchd autostart, certificates, tunnel notes
-├── docs/                       CSP.md / gatekeeping.md / manual-cards.md
-├── artefacts/                  Build and acceptance artifacts (perf.json / BASELINE.md)
-├── xtask/                      xtask entry point
-├── plugins/                    Capability plugins
-└── config.local.json.example   Configuration template
+├── crates/                  relax-core / relax-contracts / relax-server / relax-client / relax-xtask
+├── rust/relax-ffi/          FFI bridge around core and client
+├── app/                     Flutter clients (Android / iOS / Windows / macOS / Linux / Web)
+├── contracts/               13 contract JSON files + version-ranges.toml
+├── migrations/              SQLite schema migrations
+├── deploy/                  launchd, certificates, tunnel notes
+├── docs/                    CSP / gatekeeping / manual cards
+├── artefacts/               perf.json, BASELINE.md and release artifacts
+└── config.local.json.example
 ```
 
 | Layer | Responsibility | Excludes |
 |---|---|---|
 | `crates/relax-server` | All business logic and data | Any frontend code |
 | `crates/relax-core` | Pure domain computation, no IO | Database and HTTP |
-| `ui/` | Render plus `invoke()` only | Network requests, SQLite, token persistence |
-| `contracts/` | Single source of truth for cross-side contracts | Hand-written copies |
-| `src-tauri/` | Android shell and IPC | Business logic |
+| `app/` | Flutter clients | Network requests, SQLite, token persistence |
+| `contracts/` | Cross-side contract source of truth | Hand-written copies |
+
+---
 
 ## 12. Performance
 
-`cargo xtask perf` runs four sync benchmarks and writes `artefacts/perf.json` (including env, machine and OS info). Of the six budgets, the on-device items (cold start, RSS, battery, backup throughput, APK size, SSE 10 min) are honestly marked `need_e3` rather than fabricated. Release measurements below are reference values; `artefacts/perf.json` is authoritative:
+`cargo xtask perf` measures four sync cases and writes `artefacts/perf.json`. On-device items (cold start, RSS, battery, backup throughput, APK size, SSE 10 min) are marked `need_e3` rather than fabricated.
 
 | Metric | Measured | Budget |
-| --- | --- | --- |
-| Read P95 (list 20 of 50k rows) | ~0.01 ms | ≤150 ms |
+|---|---|---|
+| Read P95 (20 of 50k rows) | ~0.01 ms | ≤150 ms |
 | Write P95 (transaction + applied_ops) | ~0.02 ms | ≤300 ms |
 | push 200 ops | ~3 ms | ≤2 s |
-| pull 1000 changes (200×5 pages) | ~4 ms | ≤3 s |
+| pull 1000 changes | ~4 ms | ≤3 s |
 
-Close build processes before measuring, use a production-scale DB, and record the machine model and OS version in `artefacts/BASELINE.md`.
-
+---
 
 ## 13. Security and Privacy
 
-Data collection: no analytics; all data lives in `data/` and on backup media.
+No analytics. All data lives in `data/` and backup media. Transport uses rustls HTTPS with an embedded private CA. OWNER / ADMIN / MEMBER / CHILD / GUEST permissions are checked in server middleware.
 
-Transport: HTTPS via rustls, trusting only an embedded private CA; no public registration.
+`cargo xtask security` runs 11 matrix cases: 403/1006, revoked devices 1008, TOTP lockout 1007, idempotency conflict 2005, path traversal, feed SSRF 2002, untrusted certificate 3002 without retry, missing key 2001, old contract 3003, chunk SHA mismatch 3006 with retry.
 
-Permission model: OWNER / ADMIN / MEMBER / CHILD / GUEST; capability checks happen once in server middleware.
+Report vulnerabilities to <ntars@qq.com>.
 
-Known risk: the self-signed certificate must be provisioned on clients; a lost device needs Owner revocation.
-
-Reporting: <ntars@qq.com>.
+---
 
 ## 14. Compatibility
 
-| Dimension | Supported | Verified |
-| --- | --- | --- |
-| OS | Server: macOS / Linux; client: Android API 24+ | Scaffold builds |
-| Runtime | Rust 2021 | Yes |
-| Browser | Tauri WebView only | — |
-| Database | SQLite (bundled) | Planned |
+| Dimension | Supported |
+|---|---|
+| Server | macOS / Linux |
+| Clients | Flutter: Android API 24+ · iOS 15+ · Windows 10+ · macOS 12+ · Linux (glibc 2.31+) · Web (Chrome/Edge 100+) |
+| Database | SQLite (bundled) |
 
-Not supported: iOS, public multi-tenant hosting, horizontally scaled clusters.
+Not supported: public multi-tenant hosting and horizontally scaled clusters.
+
+---
 
 ## 15. Known Issues and Limitations
 
-**Known issues**
+- Release signing requires a keystore outside the repository; debug-signed APKs are not release artifacts.
+- On-device upgrade, battery and SSE 10-minute checks are E3 manual cards.
+- Doctor's tunnel connectivity item is yellow; confirm port reachability manually.
+- Web does not pin certificates; the login page states this explicitly.
+- The backup 50 GiB / restore 45 min budgets and remaining performance budgets await E3 measurement.
 
-| Issue | Scope | Workaround | Tracker |
-| --- | --- | --- | --- |
-| Business loop incomplete | All modules | Use the routes that exist; the rest is tracked in the roadmap | Development manual (outside the repo): `/Users/ntars/Temp/开发手册/Relax-开发手册.md` |
+### 15.1 Operational rule
 
-**Current limitations**: the server route skeletons for authentication, sync, chat, announcements, news, schedules, files, photos, routines and audit are in place, but the business loop is unfinished; the Android client is unreleased, there is no APK, and no real-device acceptance has been done.
+S0 means data corruption reported as success, permission bypass, semantic error in a contract code, or data loss after restore. S0 gets immediate response and a 24-hour patch. S1 blocks the next release. Submit doctor JSON, trace ID/timestamp/client/server versions and a redacted log excerpt with every report.
 
-**Unimplemented**
-
-| Feature | Reason | Status |
-| --- | --- | --- |
-| Chat and sync | Scaffold stage | Scheduled |
-| File/photo upload | Scaffold stage | Scheduled |
-| Backup and restore | Scaffold stage | Scheduled |
-| Android system plugin | Scaffold stage | Scheduled |
+---
 
 ## 16. Changelog
 
-Versioning follows Semantic Versioning and Keep a Changelog. `0.1.0` is the scaffold version; there is no `CHANGELOG.md` yet.
+Versioning follows Semantic Versioning and Keep a Changelog. `0.1.0` is the current version; automated cards are closed, and `PROGRESS.md` tracks manual cards and evidence. There is no standalone `CHANGELOG.md` yet.
+
+---
 
 ## 17. Roadmap
 
-> The following are plans, not delivery commitments; the actual scope follows release records.
+> Plans, not delivery commitments.
 
 | Item | Status | Target |
-| --- | --- | --- |
-| Server identity, devices, and sync | Planned | 0.1.0 |
-| Group chat, announcements, SSE | Planned | 0.1.0 |
-| File and photo upload | Planned | 0.2.0 |
-| Backup, restore, and audit | Planned | 0.2.0 |
+|---|---|---|
+| Chat and schedule business loop | Code complete; on-device and family checks are manual cards | 0.2.0 |
+| Photo backup deduplication | Code landed; charge + Wi-Fi trigger awaits device verification | 0.2.0 |
+| Android release APK | Awaiting keystore and signing | 0.3.0 |
+| On-device upgrade / battery / SSE 10 min | Not started (E3) | 0.3.0 |
+| `doctor` tunnel auto-probe | Not started; currently a yellow item | 0.3.0 |
+| Backup 50 GiB / restore 45 min measurement | Not started (E3) | 0.3.0 |
+| Remaining four performance budgets | Not started (E3) | 0.4.0 |
+| iOS / macOS / Windows native build verification | Not started (needs full Xcode) | 0.3.0 |
+
+---
 
 ## 18. Contributing
 
-- Setup: install Rust 2021, Node.js 18+, Tauri 2, and Android build dependencies.
-- Branching: feature branches off `main`.
-- Commits: Conventional Commits with a descriptive subject.
-- PRs: one change per PR; `cargo test` and `cargo xtask check-ui` green.
-- Conduct: contract changes must follow the five-step process; no divergent copies.
+- Environment: Rust 2021, Flutter 3.50+.
+- Branch: feature branches from `main`; Conventional Commits.
+- PR: one change per PR; `cargo test` and `cargo xtask ci` must pass.
+- Contracts: changes follow the five-step process; no divergent copies.
+
+---
 
 ## 19. Copyright and Licence
 
-Copyright © 2026 Ntarstudio. Licensed under Apache-2.0 / MIT.
-
-Licenses are layered by directory: code under Apache-2.0, docs and contracts under MIT. See [LICENSE](./LICENSE) and [LICENSE-MIT](./LICENSE-MIT); the mapping is in [LICENSING.md](./LICENSING.md).
+Copyright © 2026 Ntarstudio. Licensed under Apache-2.0 / MIT. Code uses Apache-2.0; docs and contracts use MIT. See [LICENSE](./LICENSE), [LICENSE-MIT](./LICENSE-MIT) and [LICENSING.md](./LICENSING.md).
 
 ---
 
 ## 20. NOTICE Compliance
 
-Third-party dependencies are all MIT / Apache-2.0 / BSD / ISC / Unicode-3.0. Full details and trademark notices are in [NOTICE](./NOTICE).
-
-**This chapter does not replace the NOTICE file.**
+Third-party dependencies are MIT / Apache-2.0 / BSD / ISC / Unicode-3.0. Full details and trademark notices are in [NOTICE](./NOTICE).
 
 ---
 
 ## Related Files
 
-- Changelog: [`CHANGELOG.md`](./CHANGELOG.md)
-- Security policy, CSP and threat model: [`docs/CSP.md`](./docs/CSP.md)
-- Gatekeeping rules (must pass before merge): [`docs/gatekeeping.md`](./docs/gatekeeping.md)
-- Manual cards (step-by-step guide for users): [`docs/manual-cards.md`](./docs/manual-cards.md)
-- Licence layering and routing: [`LICENSING.md`](./LICENSING.md) · Third-party components: [`NOTICE`](./NOTICE)
+- Progress and evidence: [`PROGRESS.md`](./PROGRESS.md)
+- Security policy and threat model: [`docs/CSP.md`](./docs/CSP.md)
+- Gatekeeping rules: [`docs/gatekeeping.md`](./docs/gatekeeping.md)
+- Manual cards: [`docs/manual-cards.md`](./docs/manual-cards.md)
+- Licence routing: [`LICENSING.md`](./LICENSING.md) · Third parties: [`NOTICE`](./NOTICE)
 - Chinese version: [`README.md`](./README.md)
