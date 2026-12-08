@@ -70,7 +70,7 @@ AuthState authReduce(AuthState state, AuthAction action) {
         AuthErrorCode.totpRequired =>
           AuthState(stage: AuthStage.totp, errorCode: code),
         AuthErrorCode.inviteInvalid ||
-        AuthErrorCode.deviceUnbound =>
+        AuthErrorCode.deviceRevoked =>
           AuthState(stage: AuthStage.bind, errorCode: code),
         _ => AuthState(stage: AuthStage.error, errorCode: code),
       },

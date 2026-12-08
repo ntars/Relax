@@ -231,7 +231,7 @@ class _InlineError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = authErrorMessages[code] ?? '认证失败，稍后再试';
+    final text = allErrorMessages[code] ?? '认证失败，稍后再试';
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Text(text, key: const Key('inlineError')),
@@ -246,7 +246,7 @@ class _ErrorView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final text = authErrorMessages[code] ?? '认证失败，稍后再试';
+    final text = allErrorMessages[code] ?? '认证失败，稍后再试';
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
