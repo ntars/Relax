@@ -9,7 +9,7 @@
 ![Status](https://img.shields.io/badge/status-M0-M7%20auto%20done-blue?style=flat-square)
 ![Rust](https://img.shields.io/badge/rust-2021-b7410e?style=flat-square&logo=rust&logoColor=white)
 ![Flutter](https://img.shields.io/badge/flutter-3.50-blue?style=flat-square&logo=flutter&logoColor=white)
-[![License](https://img.shields.io/badge/license-Apache--2.0%20%2F%20MIT-blue?style=flat-square)](./LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](./LICENSE)
 
 面向家庭的聊天、日程、相册与网盘：装在家中常开的电脑上，每位成员用手机接入，消息、照片、日程与文件只存在这台机器里，不经过任何云。
 
@@ -36,7 +36,7 @@
 | 当前版本 | `0.1.0`（M0–M7 自动卡完成；release 与真机项待人工） |
 | 维护状态 | 活跃开发，单人项目 |
 | 默认分支 | `main` |
-| 许可 | Apache-2.0（代码）+ MIT（文档与契约） |
+| 许可 | MIT |
 | 服务端平台 | macOS / Linux |
 | 客户端平台 | Flutter 全端：Android API 24+ · iOS 15+ · Windows 10+ · macOS 12+ · Linux (glibc 2.31+) · Web (Chrome/Edge 100+) |
 
@@ -138,7 +138,7 @@
 | 客户端框架 | Flutter | 3.50+ | 全端客户端（Windows/macOS/Linux/Android/iOS/Web） |
 | 实时通道 | SSE | — | 服务端推送 |
 
-依赖明细与许可见 [NOTICE](./NOTICE)；版本范围见 `contracts/version-ranges.toml`。
+依赖明细与许可见 [THIRD-PARTY.md](./THIRD-PARTY.md)；版本范围见 `contracts/version-ranges.toml`。
 
 ---
 
@@ -548,15 +548,15 @@ A：属 E3 人工卡，按附录 C/D 走查并计时，写进 `artefacts/BASELIN
 
 ## 十九、版权与许可
 
-Copyright © 2026 星玖工作室 Ntarstudio. Licensed under Apache-2.0 / MIT.
+Copyright © 2026 星玖工作室 Ntarstudio. Licensed under the MIT License.
 
-全仓统一 MIT：`crates/`、`rust/`、`app/` 等代码目录与 `README.md`、`docs/`、`contracts/` 等文档、契约同一许可。全文见 [LICENSE](./LICENSE)，第三方组件见 [THIRD-PARTY.md](./THIRD-PARTY.md)。
+本项目采用 **MIT 许可**，全文见 [LICENSE](./LICENSE)。全部代码、文档与契约统一适用，不按目录区分，不存在第二套许可。再分发只需保留版权声明与许可全文，可商用、可闭源、可修改，**无传染性**。
 
 ---
 
-## 二十、NOTICE 合规声明
+## 二十、第三方组件与商标声明
 
-第三方依赖均为 MIT / Apache-2.0 / BSD / ISC / Unicode-3.0，明细与商标声明见 [NOTICE](./NOTICE)。
+第三方依赖均为 MIT / Apache-2.0 / BSD / ISC / Unicode-3.0，明细与商标声明见 [THIRD-PARTY.md](./THIRD-PARTY.md)。
 
 ---
 
@@ -566,5 +566,5 @@ Copyright © 2026 星玖工作室 Ntarstudio. Licensed under Apache-2.0 / MIT.
 - 安全策略 CSP 与威胁模型：[`docs/CSP.md`](./docs/CSP.md)
 - 门禁规则（合入前必过项）：[`docs/gatekeeping.md`](./docs/gatekeeping.md)
 - 手册卡片（面向使用者的分步指引）：[`docs/manual-cards.md`](./docs/manual-cards.md)
-- 许可：[`LICENSE`](./LICENSE) · 第三方组件：[`THIRD-PARTY.md`](./THIRD-PARTY.md)
+- 许可全文：[`LICENSE`](./LICENSE) · 第三方组件与商标：[`THIRD-PARTY.md`](./THIRD-PARTY.md)
 - English version: [`README_EN.md`](./README_EN.md)

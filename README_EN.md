@@ -9,7 +9,7 @@
 ![Status](https://img.shields.io/badge/status-M0-M7%20auto%20done-blue?style=flat-square)
 ![Rust](https://img.shields.io/badge/rust-2021-b7410e?style=flat-square&logo=rust&logoColor=white)
 ![Flutter](https://img.shields.io/badge/flutter-3.50-blue?style=flat-square&logo=flutter&logoColor=white)
-[![License](https://img.shields.io/badge/license-Apache--2.0%20%2F%20MIT-blue?style=flat-square)](./LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](./LICENSE)
 
 Chat, calendar, albums and file storage for the household: installed on the always-on computer at home, every family member connects from a phone, and messages, photos, schedules and files stay on that machine, never through a cloud.
 
@@ -36,7 +36,7 @@ Chat, calendar, albums and file storage for the household: installed on the alwa
 | Version | `0.1.0` (automated M0–M7 cards done; release and on-device items await manual cards) |
 | Maintenance | Active, single maintainer |
 | Default branch | `main` |
-| Licence | Apache-2.0 (code) + MIT (docs and contracts) |
+| Licence | MIT |
 | Server platforms | macOS / Linux |
 | Client platforms | Flutter: Android API 24+ · iOS 15+ · Windows 10+ · macOS 12+ · Linux (glibc 2.31+) · Web (Chrome/Edge 100+) |
 
@@ -140,7 +140,7 @@ Open sign-up on a self-hosted service invites scanning and abuse. Invitation cod
 | Client framework | Flutter | 3.50+ | All six client targets |
 | Realtime channel | SSE | — | Server push |
 
-Dependency details and licences: [NOTICE](./NOTICE); version ranges: `contracts/version-ranges.toml`.
+Dependency details and licences: [THIRD-PARTY.md](./THIRD-PARTY.md); version ranges: `contracts/version-ranges.toml`.
 
 ---
 
@@ -397,13 +397,13 @@ Versioning follows Semantic Versioning and Keep a Changelog. `0.1.0` is the curr
 
 ## 19. Copyright and Licence
 
-Copyright © 2026 Ntarstudio. Licensed under the MIT License. See [LICENSE](./LICENSE) and [THIRD-PARTY.md](./THIRD-PARTY.md).
+Copyright © 2026 Ntarstudio. Licensed under the MIT License. The MIT licence applies uniformly to all code, docs and contracts — no per-directory split, no second licence. See [LICENSE](./LICENSE).
 
 ---
 
-## 20. NOTICE Compliance
+## 20. Third-Party Components and Trademark Notice
 
-Third-party dependencies are MIT / Apache-2.0 / BSD / ISC / Unicode-3.0. Full details and trademark notices are in [NOTICE](./NOTICE).
+Third-party dependencies are MIT / Apache-2.0 / BSD / ISC / Unicode-3.0. Full details and trademark notices are in [THIRD-PARTY.md](./THIRD-PARTY.md).
 
 ---
 
@@ -413,5 +413,5 @@ Third-party dependencies are MIT / Apache-2.0 / BSD / ISC / Unicode-3.0. Full de
 - Security policy and threat model: [`docs/CSP.md`](./docs/CSP.md)
 - Gatekeeping rules: [`docs/gatekeeping.md`](./docs/gatekeeping.md)
 - Manual cards: [`docs/manual-cards.md`](./docs/manual-cards.md)
-- Licence: [`LICENSE`](./LICENSE) · Third parties: [`THIRD-PARTY.md`](./THIRD-PARTY.md)
+- Licence text: [`LICENSE`](./LICENSE) · Third parties and trademark: [`THIRD-PARTY.md`](./THIRD-PARTY.md)
 - Chinese version: [`README.md`](./README.md)
