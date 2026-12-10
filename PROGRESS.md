@@ -144,3 +144,11 @@ cd app && /Users/ntars/.local/flutter-3.50.0/bin/flutter build apk --debug
 - **版本源**：`ui/package.json` 与 `tauri.conf.json` 随目录删除，版本真相源改为 `app/pubspec.yaml`（`version: 0.1.0+1`，`+1` 即 versionCode），`check-version` / `apk-upgrade-check` / `release --sign` 同步改读。
 - **Web 端不做 pin**：浏览器不给自定义信任链，按手册 §2.7.4 直接 HTTP 并在登录页明示；桌面/移动仍走 FFI + 内嵌 CA。
 - **`check-flutter` 五条**：渲染层零网络（`dart:io`/`dart:html`/`package:http`）、零前端持久化（`shared_preferences`/`sqflite`）、FFI 只收口 `lib/data/`、生成物有 `linguist-generated` 标记、测试无 `skip:`。
+
+## 2026-12-10 发布签名 + 体积收口（C6.8 部分完成）
+
+1. **自建 release 签名密钥**：`~/.relax-signing/relax-release-key`（PKCS12、alias `relax`、RSA 4096、10 年；证书 SHA-256 `88ED:9C0F:…:AC:26`）。口令在 `~/.relax-signing/pass.txt`；`app/android/keystore.properties` 四键已就位，已被 `.gitignore` 覆盖。
+2. **真签名 APK 产出**：`flutter build apk --release` 成功，arm64-v8a 与 armeabi-v7a 两版均由同一证书签名，`apksigner verify` 通过。
+3. **体积缺陷修复**：`app/android/app/build.gradle.kts` 的 `jniLibs.keepDebugSymbols` 由通配 `*/arm64-v8a/*.so` 收窄为仅 `*/arm64-v8a/librelax_ffi.so`（本意是保 FFI 崩溃栈），使 `libflutter.so` 由 169.8MB（未裁剪）→ 11.3MB（stripped）。整包：arm64 25.0MB / armv7 20.5MB，满足 §10.5 的 40MB 预算（原 profile 197MB）。
+4. **产物一致性**：`artefacts/` 三件套重算 sha256（`shasum -c` 全 OK）；`MANIFEST.json` 改为 `signed=true`、`complete=false`，degraded 仅剩「双版覆盖安装未演练：需两台真机（E3）」；`RELEASE-EVIDENCE.md` 同步据实修正。
+5. **未完成**：C6.8 的"双版覆盖安装（两台真机）"仍需真机；C0.10 签字、C2.8/C4.8/C5.8/C6.7/C7.2 真机走查、C7.3 七天备份报告仍待人工。

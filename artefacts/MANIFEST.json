@@ -1,41 +1,42 @@
 {
-  "builtAt": "2026-12-10T03:28:31Z",
-  "complete": false,
-  "contractVersion": "1.0.0",
-  "degraded": [
-    "armeabi-v7a APK 未构建：需 Android NDK 真机产物（E3）",
-    "release 签名未执行：keystore 在仓库外 ~/keystores/relax.jks（E3）",
-    "双版覆盖安装未演练：需两台真机（E3）"
-  ],
-  "files": [
-    {
-      "bytes": 4118898,
-      "name": "server-0.1.0.tar.gz",
-      "sha256": "5640425fb655bb795bd1fea6dd5b14aec65cb806830d9944e0f3a034d9959dd0"
-    },
-    {
-      "bytes": 206285684,
-      "name": "relax-0.1.0-arm64-v8a.apk",
-      "sha256": "f1c5048bc00ead7d8c63efd187a723642b94eef53f4758dd2fe60dc1400035ff"
-    },
-    {
-      "bytes": 2929773,
-      "name": "sbom.json",
-      "sha256": "df342ae9c4c00da01e87b1a49e05ec0b188d065e8848cb3fb0cc22b1b21ecaa1"
-    }
-  ],
-  "generatedBy": "cargo xtask release --sign",
-  "gitCommit": "c810a8d",
-  "name": "Relax",
-  "need_e3": [
-    "armeabi-v7a APK 未构建：需 Android NDK 真机产物（E3）",
-    "release 签名未执行：keystore 在仓库外 ~/keystores/relax.jks（E3）",
-    "双版覆盖安装未演练：需两台真机（E3）"
-  ],
-  "productVersion": "0.1.0",
-  "rustcVersion": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
-  "schemaVersion": 1,
-  "signed": false,
-  "tauriVersion": "2.12.7",
-  "versionCode": 1
+    "builtAt": "2026-12-10T05:22:13Z",
+    "complete": false,
+    "contractVersion": "1.0.0",
+    "degraded": [
+        "双版覆盖安装未演练：需两台真机（E3）"
+    ],
+    "files": [
+        {
+            "name": "server-0.1.0.tar.gz",
+            "sha256": "063b84d4a9fb9246cea598c4f5e305335ebe7af2e3866bfee4bd7223d96d2432",
+            "bytes": 4155256
+        },
+        {
+            "name": "relax-0.1.0-arm64-v8a.apk",
+            "sha256": "c19c3d2544469ea85377ad6687192404c97867b8a2706faac36e9a3ff9270034",
+            "bytes": 24953716
+        },
+        {
+            "name": "relax-0.1.0-armeabi-v7a.apk",
+            "sha256": "3f68ea13f91d54bc1e6b402b3e8564ec5c9fb91960c9920819a5939faa29b2c6",
+            "bytes": 20532850
+        },
+        {
+            "name": "sbom.json",
+            "sha256": "df342ae9c4c00da01e87b1a49e05ec0b188d065e8848cb3fb0cc22b1b21ecaa1",
+            "bytes": 2929773
+        }
+    ],
+    "generatedBy": "cargo xtask release --sign",
+    "gitCommit": "f53f71a",
+    "name": "Relax",
+    "need_e3": [
+        "双版覆盖安装未演练：需两台真机（E3）"
+    ],
+    "productVersion": "0.1.0",
+    "rustcVersion": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+    "schemaVersion": 1,
+    "signed": true,
+    "tauriVersion": "2.12.7",
+    "versionCode": 1
 }

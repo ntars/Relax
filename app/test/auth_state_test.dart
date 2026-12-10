@@ -31,7 +31,7 @@ void main() {
     });
 
     test('1005 与 1008 都进入网绑定', () {
-      for (final code in [AuthErrorCode.inviteInvalid, AuthErrorCode.deviceUnbound]) {
+      for (final code in [AuthErrorCode.inviteInvalid, AuthErrorCode.deviceRevoked]) {
         final after = authReduce(const AuthState.initial(), AuthFailed(code));
         expect(after.stage, AuthStage.bind, reason: 'code=$code');
       }

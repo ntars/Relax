@@ -62,9 +62,10 @@ android {
             isMinifyEnabled = false
             isShrinkResources = false
             // FFI 库是 cdylib，混淆器不碰它，但保留 release 符号便于崩溃栈解析。
+            // 只对 librelax_ffi.so 保留符号；通配所有 *.so 会把未裁剪的 libflutter.so 打进包（体积暴涨）。
             packaging {
-                jniLibs.keepDebugSymbols.add("*/arm64-v8a/*.so")
-                jniLibs.keepDebugSymbols.add("*/armeabi-v7a/*.so")
+                jniLibs.keepDebugSymbols.add("*/arm64-v8a/librelax_ffi.so")
+                jniLibs.keepDebugSymbols.add("*/armeabi-v7a/librelax_ffi.so")
             }
         }
     }

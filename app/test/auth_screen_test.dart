@@ -106,7 +106,7 @@ void main() {
   });
 
   testWidgets('1008 切到入网屏', (tester) async {
-    await _pump(tester, _StubGateway(loginCode: AuthErrorCode.deviceUnbound));
+    await _pump(tester, _StubGateway(loginCode: AuthErrorCode.deviceRevoked));
     await _submitCredentials(tester);
     expect(find.byKey(const Key('bindStage')), findsOneWidget);
   });
@@ -123,7 +123,7 @@ void main() {
 
   testWidgets('1005 邀请码无效留在绑定屏并报文案', (tester) async {
     final gateway = _StubGateway(
-      loginCode: AuthErrorCode.deviceUnbound,
+      loginCode: AuthErrorCode.deviceRevoked,
       enrollCode: AuthErrorCode.inviteInvalid,
     );
     await _pump(tester, gateway);
@@ -139,7 +139,7 @@ void main() {
   });
 
   testWidgets('入网成功后进「已登录」', (tester) async {
-    final gateway = _StubGateway(loginCode: AuthErrorCode.deviceUnbound);
+    final gateway = _StubGateway(loginCode: AuthErrorCode.deviceRevoked);
     await _pump(tester, gateway);
     await _submitCredentials(tester);
     await tester.enterText(find.byKey(const Key('inviteCode')), 'test-invite-001');

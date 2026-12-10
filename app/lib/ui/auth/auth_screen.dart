@@ -65,7 +65,8 @@ class _CredentialsFormState extends ConsumerState<_CredentialsForm> {
 
   @override
   Widget build(BuildContext context) {
-    final busy = ref.watch(authControllerProvider).busy;
+    final state = ref.watch(authControllerProvider);
+    final busy = state.busy;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -92,6 +93,18 @@ class _CredentialsFormState extends ConsumerState<_CredentialsForm> {
           ),
         ],
         const SizedBox(height: 16),
+        // 上次登录的用户快速入口（仅复用 memberId，不自动调 refresh）
+        if (state.stage == AuthStage.credentials) ...[
+          OutlinedButton(
+            onPressed: busy ? null : () {
+              _memberId.text = ref.read(authControllerProvider.notifier).getLastMemberId() ?? '';
+              // 不自动提交密码，用户点一次登录即可
+            },
+            child: Text(ref.read(authControllerProvider.notifier).getLastMemberId() != null
+                ? '上次登录：${ref.read(authControllerProvider.notifier).getLastMemberId()}'
+                : ''),
+          ),
+        ],
         FilledButton(
           key: const Key('submit'),
           onPressed: busy ? null : _submit,

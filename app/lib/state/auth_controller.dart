@@ -27,12 +27,20 @@ class AuthController extends Notifier<AuthState> {
   @override
   AuthState build() => const AuthState.initial();
 
+  String? _lastMemberId;
+
   void reset() {
     session = null;
     _pendingMemberId = null;
     _pendingPassword = '';
     state = authReduce(state, const AuthReset());
   }
+
+  void rememberLastMemberId(String memberId) {
+    _lastMemberId = memberId.trim();
+  }
+
+  String? getLastMemberId() => _lastMemberId;
 
   /// 返回 null 表示失败；界面据 state.stage 决定渲染哪一屏。
   Future<SessionView?> login({
@@ -53,6 +61,8 @@ class AuthController extends Notifier<AuthState> {
       _pendingMemberId = null;
       _pendingPassword = '';
       state = authReduce(state, const AuthSucceeded());
+      // 记住上次成功登录的账号，用于快速入口（不落盘，仅内存）
+      _lastMemberId = memberId.trim();
       return view;
     } on AuthFailure catch (failure) {
       // 需要二次验证时留着凭据，其余失败立即丢弃。

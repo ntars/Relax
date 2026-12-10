@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/auth_controller.dart';
-import '../../state/auth_state.dart';
 import '../../state/photos_state.dart' show PhotoRole;
 import '../../state/routines_state.dart' show Role;
 import '../../state/schedules_state.dart' show ScheduleRole, scheduleRoleProvider;
@@ -20,20 +19,18 @@ import '../schedules/schedules_screen.dart';
 import '../settings/settings_screen.dart';
 import '../settings/status_screen.dart';
 
-/// 登录闸门：未登录留在认证屏，成功后整体换成九屏外壳。
-/// 放在这里而不是 main.dart，是因为它只依赖认证状态，和外壳同生命周期。
+/// 登录闸门：未登录时显示登录页，成功后切换到九屏外壳。
+/// 用户可随时点击首页的「请先登录」返回登录页重新登录。
 class AuthGate extends ConsumerWidget {
   const AuthGate({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // watch 状态而非 session 字段：reset() 会推进 stage，界面据此回到登录。
-    final stage = ref.watch(authControllerProvider).stage;
     final session = ref.read(authControllerProvider.notifier).session;
-    if (stage == AuthStage.done && session != null) {
-      return const HomeShell();
+    if (session == null) {
+      return const AuthScreen();
     }
-    return const AuthScreen();
+    return const HomeShell();
   }
 }
 
