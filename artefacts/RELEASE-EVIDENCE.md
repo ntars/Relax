@@ -1,6 +1,6 @@
 # 发布证据索引（RELEASE-EVIDENCE）
 
-> 由 `cargo xtask release --sign` 生成于 2026-11-29T06:46:46Z，productVersion=0.1.0，versionCode=1，gitCommit=073f75d。
+> 由 `cargo xtask release --sign` 生成于 2026-12-10T03:28:32Z，productVersion=0.1.0，versionCode=1，gitCommit=c810a8d。
 > 证据分级见手册 8.3：E1=命令+退码+关键输出；E2=计数/报告/manifest/SHA256SUMS；E3=真机/真主机/断网/恢复演练手记。
 > E3 项**全部 pending**：本产物为离线构建，无人签字的手记不算证据（手册 20.0）。
 
@@ -16,9 +16,9 @@
 
 | 产物 | bytes | sha256 |
 | --- | --- | --- |
-| `server-0.1.0.tar.gz` | 1461240 | `7cf9e7c6f1650cd83e6382fa446b1c05cd864b9325ded80d6b267aa19bffc655` |
-| `relax-0.1.0-arm64-v8a.apk` | 181179233 | `ad3164608d8c09641a43e10f92a01eac4034ead37680248d84fed51b67aae045` |
-| `sbom.json` | 2852607 | `baafd5f796164b0eedd3ed7113482aaf6ea4ba2f56af8c4928fef38a6ce619c2` |
+| `server-0.1.0.tar.gz` | 4118898 | `5640425fb655bb795bd1fea6dd5b14aec65cb806830d9944e0f3a034d9959dd0` |
+| `relax-0.1.0-arm64-v8a.apk` | 206285684 | `f1c5048bc00ead7d8c63efd187a723642b94eef53f4758dd2fe60dc1400035ff` |
+| `sbom.json` | 2929773 | `df342ae9c4c00da01e87b1a49e05ec0b188d065e8848cb3fb0cc22b1b21ecaa1` |
 
 - `MANIFEST.json`：complete=false，signed=false（诚实标注，见下方 need_e3）。
 - `sbom.json` / `supply-chain.json`：供应链证据（离线快照，见 supply-chain.json）。
