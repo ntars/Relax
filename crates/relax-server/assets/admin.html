@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Relax 控制台</title>
+<style>
+  :root { --teal:#00796b; --teal-d:#005a50; --bg:#f4fbf9; --card:#ffffff; --ink:#12332e; --mut:#6b8a84; --bd:#dbeae7; --err:#c0392b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+         background:var(--bg); color:var(--ink); }
+  header { background:var(--teal); color:#fff; padding:16px 22px; display:flex; align-items:center; justify-content:space-between; }
+  header h1 { font-size:18px; margin:0; font-weight:600; letter-spacing:.5px; }
+  header .who { font-size:13px; opacity:.85; }
+  .wrap { max-width:760px; margin:0 auto; padding:20px; }
+  .card { background:var(--card); border:1px solid var(--bd); border-radius:14px; padding:20px; margin-bottom:16px; box-shadow:0 1px 2px rgba(0,0,0,.03); }
+  h2 { font-size:15px; margin:0 0 14px; color:var(--teal-d); }
+  label { display:block; font-size:13px; color:var(--mut); margin:10px 0 5px; }
+  input, select { width:100%; padding:10px 12px; font-size:14px; border:1px solid var(--bd);
+         border-radius:10px; background:#fbfefd; color:var(--ink); outline:none; }
+  input:focus, select:focus { border-color:var(--teal); }
+  button { cursor:pointer; border:none; border-radius:10px; padding:11px 18px; font-size:14px; font-weight:600;
+           background:var(--teal); color:#fff; transition:.15s; }
+  button:hover { background:var(--teal-d); }
+  button.ghost { background:transparent; color:var(--teal); border:1px solid var(--bd); }
+  button.ghost:hover { background:#eef7f5; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+  .stat { background:#f7fcfb; border:1px solid var(--bd); border-radius:12px; padding:14px; }
+  .stat .k { font-size:12px; color:var(--mut); margin-bottom:6px; }
+  .stat .v { font-size:20px; font-weight:700; color:var(--teal-d); word-break:break-all; }
+  .bar { height:8px; background:#e6f2ef; border-radius:6px; overflow:hidden; margin-top:8px; }
+  .bar > i { display:block; height:100%; background:var(--teal); width:0; }
+  .msg { font-size:13px; margin-top:12px; min-height:18px; }
+  .msg.err { color:var(--err); } .msg.ok { color:var(--teal-d); }
+  .muted { color:var(--mut); font-size:12px; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="brand">Relax 控制台</h1>
+  <span class="who" id="who"></span>
+</header>
+<div class="wrap">
+
+  <!-- 登录卡 -->
+  <div class="card" id="loginCard">
+    <h2>登录（家庭所有者 / 管理员）</h2>
+    <label>成员 ID</label>
+    <input id="memberId" placeholder="例如 OWNER-0001" autocomplete="username" />
+    <label>密码</label>
+    <input id="password" type="password" placeholder="密码" autocomplete="current-password" />
+    <label>两步验证码（如已开启，可选）</label>
+    <input id="totp" placeholder="6 位验证码，可留空" inputmode="numeric" />
+    <div class="msg" id="loginMsg"></div>
+    <div class="row" style="margin-top:14px">
+      <button onclick="doLogin()">登录</button>
+    </div>
+    <p class="muted" style="margin-top:12px">仅用于本控制台；凭据通过 TLS 发送给本机服务端，不落盘。</p>
+  </div>
+
+  <!-- 仪表盘 -->
+  <div id="dash" class="hidden">
+    <div class="card">
+      <h2>服务器状态</h2>
+      <div class="grid" id="stats"></div>
+      <div class="msg" id="statusMsg"></div>
+      <div class="row" style="margin-top:14px">
+        <button class="ghost" onclick="loadStatus()">刷新</button>
+        <button class="ghost" onclick="doLogout()">退出登录</button>
+      </div>
+    </div>
+
+    <div class="card" id="cfgCard">
+      <h2>基础配置</h2>
+      <label>服务器显示名</label>
+      <input id="serverName" />
+      <label>本地备份目录</label>
+      <input id="backupDir" />
+      <label>异地备份目录（留空=未配置）</label>
+      <input id="offsiteDir" />
+      <label>每日备份整点（0–23）</label>
+      <input id="backupHour" type="number" min="0" max="23" />
+      <label>穿透方式</label>
+      <select id="tunnelMode">
+        <option value="tailscale">Tailscale</option>
+        <option value="zerotier">ZeroTier</option>
+        <option value="frp">FRP（需 TLS）</option>
+        <option value="lan">仅局域网</option>
+      </select>
+      <div class="msg" id="cfgMsg"></div>
+      <div class="row" style="margin-top:14px">
+        <button onclick="saveConfig()">保存配置</button>
+        <button class="ghost" onclick="loadConfig()">重新读取</button>
+      </div>
+      <p class="muted" style="margin-top:12px" id="cfgHint"></p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const BASE = "/api/v1";
+let TOKEN = sessionStorage.getItem("relax_token") || "";
+let ROLE = sessionStorage.getItem("relax_role") || "";
+const DEVICE_ID = (crypto.randomUUID ? crypto.randomUUID()
+                   : "web-" + Date.now() + Math.random().toString(16).slice(2));
+
+function $(id){ return document.getElementById(id); }
+function fmtBytes(n){
+  n = Number(n||0);
+  if (n < 1024) return n + " B";
+  const u = ["KB","MB","GB","TB"]; let i=-1;
+  while (n >= 1024 && i < u.length-1){ n/=1024; i++; }
+  return n.toFixed(n>=10?0:1) + " " + u[i];
+}
+function setMsg(el, text, kind){ const e=$(el); e.textContent=text||""; e.className="msg "+(kind||""); }
+
+async function api(path, opts){
+  opts = opts || {};
+  opts.headers = Object.assign({ "Content-Type":"application/json" }, opts.headers||{});
+  if (TOKEN) opts.headers["Authorization"] = "Bearer " + TOKEN;
+  const resp = await fetch(BASE + path, opts);
+  let body = null;
+  try { body = await resp.json(); } catch(e){}
+  if (!resp.ok || (body && body.ok === false)){
+    const m = body && body.error ? (body.error.message || body.error.name || ("HTTP "+resp.status))
+                                 : ("HTTP " + resp.status);
+    throw new Error(m);
+  }
+  return body ? body.data : null;
+}
+
+async function doLogin(){
+  setMsg("loginMsg","登录中…","");
+  try {
+    const data = await api("/auth/login", { method:"POST", body: JSON.stringify({
+      memberId: $("memberId").value.trim(),
+      password: $("password").value,
+      deviceId: DEVICE_ID,
+      totp: $("totp").value.trim() || undefined
+    })});
+    TOKEN = data.sessionToken; ROLE = (data.member && data.member.role) || "";
+    sessionStorage.setItem("relax_token", TOKEN);
+    sessionStorage.setItem("relax_role", ROLE);
+    enterDash();
+  } catch(e){ setMsg("loginMsg", "登录失败：" + e.message, "err"); }
+}
+
+function enterDash(){
+  $("loginCard").classList.add("hidden");
+  $("dash").classList.remove("hidden");
+  $("who").textContent = ROLE ? ("已登录 · " + ROLE) : "已登录";
+  const ownerOrAdmin = (ROLE === "OWNER" || ROLE === "ADMIN");
+  $("cfgCard").classList.toggle("hidden", ROLE !== "OWNER");
+  $("cfgHint").textContent = (ROLE === "OWNER")
+    ? "这些配置仅记录选型与路径，实际备份调度以部署脚本为准（见 C7.3）。"
+    : "基础配置仅家庭所有者（OWNER）可改。";
+  loadStatus();
+  if (ROLE === "OWNER") loadConfig();
+}
+
+function doLogout(){
+  TOKEN=""; ROLE="";
+  sessionStorage.removeItem("relax_token"); sessionStorage.removeItem("relax_role");
+  $("dash").classList.add("hidden"); $("loginCard").classList.remove("hidden");
+  $("who").textContent="";
+}
+
+async function loadStatus(){
+  setMsg("statusMsg","加载中…","");
+  try {
+    const d = await api("/admin/status", { method:"GET" });
+    const s = d.status, q = d.quota;
+    const pct = q.totalBytes ? Math.min(100, (q.usedBytes / q.totalBytes) * 100) : 0;
+    const cells = [
+      ["版本", s.version],
+      ["Schema 版本", s.schema_version],
+      ["成员数", s.members],
+      ["文件数", s.files],
+      ["审计条数", s.audit_entries],
+      ["已用 / 配额", fmtBytes(q.used_bytes) + " / " + fmtBytes(q.total_bytes)]
+    ];
+    $("stats").innerHTML = cells.map(c =>
+      '<div class="stat"><div class="k">'+c[0]+'</div><div class="v">'+c[1]+'</div></div>').join("")
+      + '<div class="stat" style="grid-column:1/-1"><div class="k">存储占用</div>'
+      + '<div class="v">'+pct.toFixed(1)+'%</div><div class="bar"><i style="width:'+pct+'%"></i></div></div>';
+    $("statusMsg").textContent = "";
+  } catch(e){
+    if ((e.message||"").indexOf("HTTP 401")>=0 || (e.message||"").indexOf("未认证")>=0){ doLogout(); }
+    setMsg("statusMsg","读取状态失败：" + e.message, "err");
+  }
+}
+
+async function loadConfig(){
+  try {
+    const c = await api("/admin/config", { method:"GET" });
+    $("serverName").value = c.serverName || "";
+    $("backupDir").value = c.backupDir || "";
+    $("offsiteDir").value = c.offsiteDir || "";
+    $("backupHour").value = (c.backupHour===0?0:c.backupHour) || 0;
+    $("tunnelMode").value = c.tunnelMode || "tailscale";
+    setMsg("cfgMsg","","");
+  } catch(e){ setMsg("cfgMsg","读取配置失败：" + e.message, "err"); }
+}
+
+async function saveConfig(){
+  setMsg("cfgMsg","保存中…","");
+  try {
+    const payload = {
+      serverName: $("serverName").value.trim(),
+      backupDir: $("backupDir").value.trim(),
+      offsiteDir: $("offsiteDir").value.trim(),
+      backupHour: parseInt($("backupHour").value, 10) || 0,
+      tunnelMode: $("tunnelMode").value
+    };
+    const c = await api("/admin/config", { method:"PUT", body: JSON.stringify(payload) });
+    $("brand").textContent = (c.serverName || "Relax") + " 控制台";
+    setMsg("cfgMsg","已保存。", "ok");
+  } catch(e){ setMsg("cfgMsg","保存失败：" + e.message, "err"); }
+}
+
+// 启动：有 token 直接进仪表盘
+if (TOKEN){ enterDash(); }
+</script>
+</body>
+</html>
