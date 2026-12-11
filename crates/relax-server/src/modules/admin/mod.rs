@@ -3,9 +3,11 @@
 
 pub mod model;
 pub mod service;
+pub mod usage;
 
 pub use model::*;
 pub use service::*;
+pub use usage::{current_rss_mb, dir_size, free_space, usage, UsageReport};
 
 pub mod code {
     pub const FORBIDDEN: u16 = 1006;

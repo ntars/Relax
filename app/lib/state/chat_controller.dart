@@ -20,17 +20,21 @@ class ChatController extends Notifier<ChatState> {
     return ref.read(authControllerProvider.notifier).session?.sessionToken ?? '';
   }
 
-  /// 拉取历史；服务端当前返回空列表，形状仍按契约处理。
-  Future<void> refresh() async {
+  /// 拉取历史；服务端按 created_at 倒序返回一页，`cursor` 为空取最新。
+  Future<void> refresh({String? cursor}) async {
     try {
-      final list = await ref.read(chatGatewayProvider).list(token: _token());
+      final list = await ref.read(chatGatewayProvider).list(token: _token(), cursor: cursor);
       final pending = state.messages.where((m) => m.pending).toList();
       state = chatReduce(
         state,
         ChatHydrate(
           [
             for (final m in list)
-              ChatMessage(id: m.id, content: m.content),
+              ChatMessage(
+                id: m.id,
+                content: m.content,
+                readAt: m.readAt,
+              ),
             ...pending,
           ],
           pending.length,

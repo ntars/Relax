@@ -185,6 +185,48 @@ pub fn mark_read(
     Ok(())
 }
 
+/// 批量查询某成员对一组消息的已读时间（C1.9）：
+/// 返回 消息 id → read_at；未读的不在 map 里。
+pub fn read_times(
+    conn: &Connection,
+    message_ids: &[&str],
+    member_id: &str,
+) -> Result<std::collections::HashMap<String, String>, ChatError> {
+    if message_ids.is_empty() {
+        return Ok(std::collections::HashMap::new());
+    }
+    let in_list = message_ids
+        .iter()
+        .map(|_| "?".to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let sql = format!(
+        "SELECT message_id, read_at FROM message_reads \
+         WHERE member_id = ?1 AND message_id IN ({in_list})"
+    );
+    let mut args: Vec<Box<dyn rusqlite::ToSql>> = Vec::with_capacity(message_ids.len() + 1);
+    args.push(Box::new(member_id.to_string()));
+    for id in message_ids {
+        args.push(Box::new(id.to_string()));
+    }
+    let mut stmt = conn.prepare(&sql).map_err(|_| ChatError::DbError)?;
+    let rows = stmt
+        .query_map(
+            args.iter()
+                .map(|a| a.as_ref())
+                .collect::<Vec<&dyn rusqlite::ToSql>>()
+                .as_slice(),
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
+        )
+        .map_err(|_| ChatError::DbError)?;
+    let mut out = std::collections::HashMap::new();
+    for row in rows {
+        let (id, at) = row.map_err(|_| ChatError::DbError)?;
+        out.insert(id, at);
+    }
+    Ok(out)
+}
+
 /// 软删：发送者 5 分钟内，或管理员（is_admin）。
 pub fn soft_delete(
     conn: &Connection,

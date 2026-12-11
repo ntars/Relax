@@ -67,11 +67,13 @@ pub async fn run(
     tls_paths: Option<(&Path, &Path)>,
     insecure: bool,
 ) -> Result<(), ServeError> {
-    let app = crate::app::app(state);
+    let app = crate::app::app(state.clone());
     match tls_paths {
         Some((cert, key)) => {
             let config = tls_config(cert, key)?;
             let rustls_config = RustlsConfig::from_config(Arc::new(config));
+            // 运维台 lifecycle：绑定结果落 RUNTIME（真实监听地址）。
+            crate::app::record_runtime(addr, true, cert);
             axum_server::bind_rustls(addr, rustls_config)
                 .serve(app.into_make_service())
                 .await
@@ -81,6 +83,7 @@ pub async fn run(
             if !addr.ip().is_loopback() {
                 return Err(ServeError::Bind("--insecure-http 只能绑定回环地址".into()));
             }
+            crate::app::record_runtime(addr, false, Path::new(""));
             axum_server::bind(addr)
                 .serve(app.into_make_service())
                 .await
@@ -97,7 +100,6 @@ mod tests {
     use super::*;
     use crate::{AppInfo, AppState};
     use std::time::Duration;
-    use tokio::sync::RwLock;
 
     #[test]
     fn missing_cert_paths_are_reported() {
@@ -122,11 +124,9 @@ mod tests {
         drop(listener);
         let addr: SocketAddr = format!("127.0.0.1:{port}").parse().unwrap();
 
-        let state = AppState {
-            app_info: Arc::new(RwLock::new(AppInfo {
-                version: "test".to_string(),
-            })),
-        };
+        let state = AppState::new(AppInfo {
+            version: "test".to_string(),
+        });
         let app = crate::app::app(state);
         let rustls_config = RustlsConfig::from_config(Arc::new(cfg));
         let server = tokio::spawn(async move {

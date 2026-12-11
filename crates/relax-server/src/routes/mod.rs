@@ -1,3 +1,4 @@
+pub mod admin;
 pub mod announcements;
 pub mod auth;
 pub mod birthdays;
@@ -40,7 +41,16 @@ pub fn router(state: AppState) -> Router {
         .nest("/routines", routines::router())
         .nest("/schedules", schedules::router());
 
-    Router::new().with_state(state).nest("/api/v1", api_router)
+    let api_full = Router::new()
+        .with_state(state.clone())
+        .nest("/api/v1", api_router);
+
+    let console = Router::new()
+        .nest("/api/v1/admin", admin::router())
+        .route("/admin", get(admin::ui))
+        .route("/", get(admin::ui));
+
+    api_full.merge(console)
 }
 
 /// 所有业务路由的公共前置：Bearer token → 会话校验 → 能力矩阵。

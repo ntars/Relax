@@ -16,16 +16,21 @@ class ChatMessage {
     required this.id,
     required this.content,
     this.pending = false,
+    this.readAt,
   });
 
   final String id;
   final String content;
   final bool pending;
 
-  ChatMessage copyWith({bool? pending}) => ChatMessage(
+  /// C1.9：服务端回填的已读时间（RFC3339，未读为 null）。
+  final String? readAt;
+
+  ChatMessage copyWith({bool? pending, String? readAt}) => ChatMessage(
         id: id,
         content: content,
         pending: pending ?? this.pending,
+        readAt: readAt ?? this.readAt,
       );
 }
 

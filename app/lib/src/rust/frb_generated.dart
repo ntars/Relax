@@ -573,13 +573,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MessageOut dco_decode_message_out(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
     return MessageOut(
       id: dco_decode_String(arr[0]),
       content: dco_decode_String(arr[1]),
       senderId: dco_decode_String(arr[2]),
       createdAt: dco_decode_String(arr[3]),
+      readAt: dco_decode_String(arr[4]),
     );
   }
 
@@ -805,11 +806,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_content = sse_decode_String(deserializer);
     var var_senderId = sse_decode_String(deserializer);
     var var_createdAt = sse_decode_String(deserializer);
+    var var_readAt = sse_decode_String(deserializer);
     return MessageOut(
       id: var_id,
       content: var_content,
       senderId: var_senderId,
       createdAt: var_createdAt,
+      readAt: var_readAt,
     );
   }
 
@@ -1006,6 +1009,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.content, serializer);
     sse_encode_String(self.senderId, serializer);
     sse_encode_String(self.createdAt, serializer);
+    sse_encode_String(self.readAt, serializer);
   }
 
   @protected

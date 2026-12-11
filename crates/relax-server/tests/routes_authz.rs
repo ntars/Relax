@@ -14,8 +14,6 @@ use relax_server::{
     state::{AppInfo, AppState},
 };
 use serde_json::Value;
-use std::sync::Arc;
-use tokio::sync::RwLock;
 use tower::ServiceExt;
 
 const READ_ENDPOINTS: &[(&str, &str)] = &[
@@ -31,11 +29,9 @@ const READ_ENDPOINTS: &[(&str, &str)] = &[
 ];
 
 fn test_state() -> AppState {
-    AppState {
-        app_info: Arc::new(RwLock::new(AppInfo {
-            version: "1.0.0".to_string(),
-        })),
-    }
+    AppState::new(AppInfo {
+        version: "1.0.0".to_string(),
+    })
 }
 
 async fn call(method: &str, uri: &str, token: Option<&str>, body: Option<Value>) -> Response {

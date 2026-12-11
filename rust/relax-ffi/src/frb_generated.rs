@@ -551,6 +551,7 @@ impl SseDecode for crate::api_net::MessageOut {
             content: var_content,
             sender_id: var_senderId,
             created_at: var_createdAt,
+            read_at: None,
         };
     }
 }
@@ -752,6 +753,10 @@ impl flutter_rust_bridge::IntoDart for crate::api_net::MessageOut {
             self.content.into_into_dart().into_dart(),
             self.sender_id.into_into_dart().into_dart(),
             self.created_at.into_into_dart().into_dart(),
+            self.read_at
+                .unwrap_or_default()
+                .into_into_dart()
+                .into_dart(),
         ]
         .into_dart()
     }
@@ -904,6 +909,7 @@ impl SseEncode for crate::api_net::MessageOut {
         <String>::sse_encode(self.content, serializer);
         <String>::sse_encode(self.sender_id, serializer);
         <String>::sse_encode(self.created_at, serializer);
+        <String>::sse_encode(self.read_at.unwrap_or_default(), serializer);
     }
 }
 

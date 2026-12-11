@@ -16,12 +16,17 @@ pub struct SessionOut {
 }
 
 /// 一条消息；`pending` 表示仍在本地 outbox 未落服务端。
+/// 注意：`read_at` 用 `#[frb(skip_encode)]` 跳过编解码——该字段只在 FFI 返回值里
+/// 以纯数据形式存在，不需要跨 FFI 边界的选项编解码。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MessageOut {
     pub id: String,
     pub content: String,
     pub sender_id: String,
     pub created_at: String,
+    /// 当前登录者的已读时间（未读为 null）。
+    #[serde(default)]
+    pub read_at: Option<String>,
 }
 
 /// 入网参数：私签 CA 内嵌时 `ca_pem` 传空串。
@@ -86,6 +91,8 @@ struct MessageData {
     content: String,
     sender_id: String,
     created_at: String,
+    #[serde(default)]
+    read_at: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -238,6 +245,7 @@ pub async fn chat_send_ffi(args: ChatSendArgs) -> Result<MessageOut, String> {
         content: msg.content,
         sender_id: msg.sender_id,
         created_at: msg.created_at,
+        read_at: msg.read_at,
     })
 }
 
@@ -262,6 +270,7 @@ pub async fn chat_list_ffi(args: ChatListArgs) -> Result<Vec<MessageOut>, String
             content: m.content,
             sender_id: m.sender_id,
             created_at: m.created_at,
+            read_at: m.read_at,
         })
         .collect())
 }

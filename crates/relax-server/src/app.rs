@@ -8,12 +8,29 @@ use axum::{
     response::Response,
     Router,
 };
+use std::net::SocketAddr;
+use std::path::Path;
 
 use crate::{common::trace::trace_id_from_headers, state::AppState};
 
 /// 组装完整路由：注入 trace 层（提取/生成 traceId，写入扩展与响应头）。
 pub fn app(state: AppState) -> Router {
     crate::routes::router(state).layer(middleware::from_fn(trace_layer))
+}
+
+/// 运维台 lifecycle 用的运行事实：serve 绑定结果 + 明文/TLS + 证书路径。
+pub fn record_runtime(addr: SocketAddr, tls: bool, cert: &Path) {
+    crate::sysinfo::RUNTIME
+        .lock()
+        .ok()
+        .map(|mut g| {
+            g.set(
+                true,
+                &addr.to_string(),
+                tls,
+                cert,
+            )
+        });
 }
 
 async fn trace_layer(mut req: Request, next: Next) -> Response {

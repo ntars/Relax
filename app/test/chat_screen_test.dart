@@ -31,7 +31,12 @@ class _StubChat implements ChatGateway {
   }
 
   @override
-  Future<List<MessageView>> list({required String token}) async => const [];
+  Future<List<MessageView>> list({required String token, String? cursor}) async =>
+      const [];
+
+  @override
+  Future<int> markRead({required String token, required List<String> messageIds}) async =>
+      0;
 }
 
 Future<void> _pump(WidgetTester tester, ChatGateway gateway) async {

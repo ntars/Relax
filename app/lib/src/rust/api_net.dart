@@ -23,7 +23,7 @@ Future<SessionOut> loginFfi({required LoginArgs args}) =>
 Future<MessageOut> chatSendFfi({required ChatSendArgs args}) =>
     RustLib.instance.api.crateApiNetChatSendFfi(args: args);
 
-/// 拉消息列表：服务端当前返回空列表，接口形状按契约保留。
+/// 拉消息列表：服务端按 created_at 倒序返回一页，`cursor` 为空取最新。
 Future<List<MessageOut>> chatListFfi({required ChatListArgs args}) =>
     RustLib.instance.api.crateApiNetChatListFfi(args: args);
 
@@ -205,16 +205,24 @@ class MessageOut {
   final String senderId;
   final String createdAt;
 
+  /// 当前登录者的已读时间（未读为空串；空串 == null，与 Rust 侧 Option 对齐）。
+  final String readAt;
+
   const MessageOut({
     required this.id,
     required this.content,
     required this.senderId,
     required this.createdAt,
+    this.readAt = '',
   });
 
   @override
   int get hashCode =>
-      id.hashCode ^ content.hashCode ^ senderId.hashCode ^ createdAt.hashCode;
+      id.hashCode ^
+      content.hashCode ^
+      senderId.hashCode ^
+      createdAt.hashCode ^
+      readAt.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -224,7 +232,57 @@ class MessageOut {
           id == other.id &&
           content == other.content &&
           senderId == other.senderId &&
-          createdAt == other.createdAt;
+          createdAt == other.createdAt &&
+          readAt == other.readAt;
+}
+
+/// 批量标记已读的结果。
+class ChatMarkReadOut {
+  final int markedCount;
+
+  const ChatMarkReadOut({required this.markedCount});
+
+  @override
+  int get hashCode => markedCount.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ChatMarkReadOut &&
+          runtimeType == other.runtimeType &&
+          markedCount == other.markedCount;
+}
+
+/// 批量标记已读参数。
+class ChatMarkReadArgs {
+  final String baseUrl;
+  final String caPem;
+  final String token;
+  final List<String> messageIds;
+
+  const ChatMarkReadArgs({
+    required this.baseUrl,
+    required this.caPem,
+    required this.token,
+    required this.messageIds,
+  });
+
+  @override
+  int get hashCode =>
+      baseUrl.hashCode ^
+      caPem.hashCode ^
+      token.hashCode ^
+      messageIds.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ChatMarkReadArgs &&
+          runtimeType == other.runtimeType &&
+          baseUrl == other.baseUrl &&
+          caPem == other.caPem &&
+          token == other.token &&
+          messageIds.toString() == other.messageIds.toString();
 }
 
 /// 会话结果：Dart 只持有 token 与身份展示字段，不再需要知道信封结构。

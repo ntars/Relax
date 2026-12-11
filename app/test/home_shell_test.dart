@@ -56,8 +56,12 @@ class _StubList implements ListSource {
 
 class _StubChat implements ChatGateway {
   @override
-  Future<List<MessageView>> list({required String token}) async =>
+  Future<List<MessageView>> list({required String token, String? cursor}) async =>
       const <MessageView>[];
+
+  @override
+  Future<int> markRead({required String token, required List<String> messageIds}) async =>
+      0;
 
   @override
   Future<MessageView> send({required String token, required String content}) async {

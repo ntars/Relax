@@ -13,6 +13,7 @@ pub mod realtime;
 pub mod routes;
 pub mod serve;
 pub mod state;
+pub mod sysinfo;
 
 pub use app::app;
 pub use common::{err_envelope, ok_envelope, AppError, TraceId};

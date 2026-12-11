@@ -152,3 +152,41 @@ cd app && /Users/ntars/.local/flutter-3.50.0/bin/flutter build apk --debug
 3. **体积缺陷修复**：`app/android/app/build.gradle.kts` 的 `jniLibs.keepDebugSymbols` 由通配 `*/arm64-v8a/*.so` 收窄为仅 `*/arm64-v8a/librelax_ffi.so`（本意是保 FFI 崩溃栈），使 `libflutter.so` 由 169.8MB（未裁剪）→ 11.3MB（stripped）。整包：arm64 25.0MB / armv7 20.5MB，满足 §10.5 的 40MB 预算（原 profile 197MB）。
 4. **产物一致性**：`artefacts/` 三件套重算 sha256（`shasum -c` 全 OK）；`MANIFEST.json` 改为 `signed=true`、`complete=false`，degraded 仅剩「双版覆盖安装未演练：需两台真机（E3）」；`RELEASE-EVIDENCE.md` 同步据实修正。
 5. **未完成**：C6.8 的"双版覆盖安装（两台真机）"仍需真机；C0.10 签字、C2.8/C4.8/C5.8/C6.7/C7.2 真机走查、C7.3 七天备份报告仍待人工。
+
+## 2026-12-11 本轮（2）：chat 已读状态端到端 + 客户端已读/游标打通
+
+- **服务端**：`MessageResponse` 增 `read_at`（list 批量查 `message_reads`，send 发信者默认已读）；`routes/chat.rs` `MarkReadRequest` 加 `#[serde(rename_all = "camelCase")]` 对齐契约字段名 `messageIds`；`chat_service::read_times` 批量查已读时间。
+- **FFI**：`MessageOut`/`MessageData` 增 `read_at: Option<String>`（`#[serde(default)]`）；两处构造点回填；`frb_generated.rs` 手改 SseEncode/SseDecode/IntoDart（2.13.0 无 `Option` SSE trait，改用 `unwrap_or_default()` 桥接）。
+- **客户端**：`MessageView.readAt` + `ChatMessage.readAt` 端到端打通；`ChatScreen` 已读消息降透明度展示；`HttpChatGateway.list` 透传 `?cursor` 查询参数；`mark_read` 接口已可调用（`/api/v1/chat/read`，POST `{messageIds: [...]}`）。FFI 侧 `chatListFfi` 的 `cursor` 字段待 frb 重跑补绑定（2.13.0 无 `ListArgs` 同型 trait），本轮走 Web 路径。
+- **清单**：`Relax-待做清单.md` 四.1 服务端 chat 落库 ✅ + 新增 1.5 客户端已读/游标端到端 ✅；三.4 APK 体积改「已测 pass 29.05 MB」，未测数 5→4。
+
+## 2026-12-11 本轮（3）：运维台外壳接线（一.1 #1 服务状态）
+
+- **路由挂载**：`routes/mod.rs` 增 `pub mod admin`；顶层 `/` 与 `/admin` 挂 `admin::ui`（内嵌 `assets/admin.html` 壳页，无鉴权可开）；`/api/v1/admin/status` 要 OWNER/ADMIN 会话（`manage_members`）。
+- **`AppState` 扩展**：增 `connections: Connections`（realtime 连接注册表）、`started_at: u64`、`last_error: Arc<LastError>`；新增 `AppState::new(AppInfo)` 构造器与 `uptime_secs()`；`for_testing()` 供路由装配占位。四处构造点（bin/serve/tests×2）改走构造器。
+- **`StatusReport` 增 3 字段**：`uptime_secs`（进程运行时长）、`sse_connections`（当前活跃 SSE 连接数）、`last_error_code`（最近一次错误码，`take` 后清零）；service 填 0，路由层从 AppState 取真实值。
+- **`admin.html` 重写为运维台壳**：6 卡片（服务状态/资源占用/日志/启停/配置/备份恢复），token 输入框 + 30s 轮询；仅「服务状态」卡接真实 API，其余 5 卡明示「未接线」占位（后续轮补 usage/logs/lifecycle/config/restore）。
+- **验证**：`tests/admin_console.rs` 单 test 串行跑 4 断言（壳页 200 含端点、无 token 401+1001、MEMBER 403+1006、OWNER 200 字段齐全）；`cargo xtask ci` 11/11 PASS（349 测试）；`flutter analyze` 0 问题。
+
+## 2026-12-11 本轮（4）：运维台配置卡接线（一.1 #5）
+
+- **`SystemConfig` 落 model**：6 字段 camelCase（listenHost/listenPort/tunnelMode/feedAllowlist/backupDailyHour/backupOffsiteDir）+ `effect_map()` 逐字段生效范围（listen/tunnel = restart，feed/backup = immediate）。
+- **`read_config`/`write_config` 落 service**：真源 `~/relax/config.local.json`（`RELAX_CONFIG` 可覆盖）；GET 时 secret 脱敏回显 `***`；PUT 校验 port≠0、隧道枚举（none/frp/tailscale），写回保留原 secret/dataDir，文件 0600。
+- **路由补全**：`admin::router` 加 `/config` GET+PUT（仅 OWNER，`edit_system_config`）；`admin.html` 配置卡从占位改接真实 API（6 行 + 生效范围标注）。
+- **验证**：`admin_console.rs` 增配置端点断言（无 token 401、OWNER 读默认值 + effects 数组）；`cargo xtask ci` 11/11 PASS（349 测试）。
+
+## 2026-12-11 本轮（5）：运维台占用 + 日志面板（一.1 #2 #3）
+
+- **`usage.rs` 新增**（`modules/admin`）：`UsageReport`（rssMb/dbBytes/diskFreeBytes/backupUsedBytes，camelCase）；RSS 走 `libc::task_info`（macOS）/ `/proc/self/statm`（Linux）；磁盘余量走 `statvfs`；备份占用递归求和。Cargo 加 `libc` 依赖。
+- **`GET /api/v1/admin/usage`**（OWNER/ADMIN）：`admin_paths()` 与 bin 同口径解析（RELAX_* 覆盖，默认 `~/relax/...`）；`admin.html` 占用卡接真实 API。
+- **`common::logging::ring` 新增**：`Ring` 环形缓冲（4096 条，`Mutex<VecDeque<LogEntry>>`）+ `install()` 装 tracing layer（订阅级别以下跳过）+ `latest()`；`log.rs` 初始化接 ring。
+- **`GET /api/v1/admin/logs`**（OWNER/ADMIN）：`level`/`since`/`keyword` 过滤 + `limit` 分页（`offset`）；`?tail=1` 改 SSE 尾随（2s 轮询缓冲快照，`id` 为序号，客户端 EventSource 自动重连）。`admin.html` 日志卡：过滤输入 + 15s 轮询 + tail 开关（tail 开启时切 EventSource）。
+- **验证**：`admin_console.rs` 增 usage 断言（MEMBER 403、OWNER 200 且 rssMb>0/diskFree>0）+ logs 断言（MEMBER 403、OWNER 200 条目为数组）；`cargo xtask ci` 11/11 PASS（353 测试，新增 4 条）；`flutter analyze` 0 问题。
+
+## 2026-12-11 本轮：待做清单推进（files 拆分 / 缩略图限流入口 / 双轨裁决 / 手册恢复）
+
+1. **files/service.rs 拆分（待做清单四.3 已解）**：原 377 行拆为 `service.rs`（157 行，文件 CRUD + 共享行映射 `row_to_file`/`row_to_upload` + 列常量 `SELECT_FILE`/`SELECT_UPLOAD` + `UPLOAD_TTL_SECONDS`）+ 新增 `modules/files/upload.rs`（init/put_chunk/complete/abort 生命周期 + 照片去重 + `received_chunks`）。行为零变更：`modules/files` 与 `routes`、`tests` 的既有导入经 `mod.rs` re-export 全部保持可用；`relax-server` 全量测试通过。
+2. **缩略图限流（待做清单四.2 已解）**：`jobs/thumbnail.rs` 既有 `batch_limit`（默认 50/批，`DEFAULT_THUMB_BATCH_LIMIT`，超限文件计数返回、下批再处理）复核有效；新增 `relax job --kind thumbnail --db PATH --files-dir DIR [--batch N]` 子命令作为限流执行入口（退出码 0/2/3/5/6），供 launchd/定时任务调用。
+3. **产品/契约版本双轨裁决（待做清单 M-2 已解）**：`docs/DECISIONS.md` 新建，D-001 双轨解耦（全局发版规则只约束产品版本；契约版本独立维度，`mismatch-drill` 为强制门禁）、D-002 联调 CA 复制成 `ca.txt`；TODO.md「已裁决」第 6/7 条同步登记（chat 落库既有事实回填 + 双轨裁决）。
+4. **手册恢复**：`/Users/ntars/Temp/开发手册/Relax-开发手册.md` 被误删入回收站（`~/.Trash/开发手册/`，`.backup/*.orig` 保留原件）；两份回收站副本 diff 一致，按原件恢复到门禁期望路径（89090B），`check-docs` 复绿。
+5. **复跑证据**：`cargo xtask ci` 11/11 PASS（REAL_EXIT=0，348 测试通过；validate 错误码39/退出码9/角色5/能力26；check-docs 10 个数字一致；fmt/clippy 无 diff）。

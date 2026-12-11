@@ -37,6 +37,8 @@ pub struct MessageResponse {
     pub reply_to: Option<String>,
     pub sender_id: String,
     pub created_at: String,
+    /// 当前登录者的已读时间（未读为 null）；客户端据此展示已读态。
+    pub read_at: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -55,6 +57,7 @@ pub struct ChatListResponse {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MarkReadRequest {
     pub message_ids: Vec<String>,
 }
@@ -107,6 +110,14 @@ async fn send_message(
     let result = chat_service::send_message(&mut conn, &send)
         .map_err(|e| AppError::new(e.code(), &trace.0))?;
 
+    // 发信者本人默认已读（自己发的消息不算未读）。
+    let now = chrono::Utc::now().to_rfc3339();
+    let id_ref = result.id.as_str();
+    let read_map =
+        chat_service::read_times(&conn, std::slice::from_ref(&id_ref), &principal.member_id)
+            .map_err(|e| AppError::new(e.code(), &trace.0))?;
+    let read_at = read_map.get(id_ref).cloned().or(Some(now));
+
     Ok(Json(MessageResponse {
         id: result.id,
         content: result.text,
@@ -114,6 +125,7 @@ async fn send_message(
         reply_to: result.reply_to,
         sender_id: result.sender_id,
         created_at: result.created_at,
+        read_at,
     }))
 }
 
@@ -122,22 +134,29 @@ async fn list_messages(
     headers: HeaderMap,
     Query(req): Query<ChatListRequest>,
 ) -> Result<Json<ChatListResponse>, AppError> {
-    require_cap(&headers, &trace, "read_messages")?;
+    let principal = require_cap(&headers, &trace, "read_messages")?;
     let conn = middleware::open_db().map_err(|e| middleware::to_app_error(e, &trace.0))?;
     let limit = req.limit.unwrap_or(50).clamp(1, 200);
     let rows =
         chat_service::list_messages(&conn, FAMILY_CONVERSATION, req.cursor.as_deref(), limit)
             .map_err(|e| AppError::new(e.code(), &trace.0))?;
 
+    let ids: Vec<&str> = rows.iter().map(|r| r.id.as_str()).collect();
+    let read_map = chat_service::read_times(&conn, &ids, &principal.member_id)
+        .map_err(|e| AppError::new(e.code(), &trace.0))?;
     let messages: Vec<MessageResponse> = rows
         .into_iter()
-        .map(|row| MessageResponse {
-            id: row.id,
-            content: row.text,
-            at_users: Vec::new(),
-            reply_to: row.reply_to,
-            sender_id: row.sender_id,
-            created_at: row.created_at,
+        .map(|row| {
+            let read_at = read_map.get(&row.id).cloned();
+            MessageResponse {
+                id: row.id,
+                content: row.text,
+                at_users: Vec::new(),
+                reply_to: row.reply_to,
+                sender_id: row.sender_id,
+                created_at: row.created_at,
+                read_at,
+            }
         })
         .collect();
     let next_cursor = messages.last().map(|m| m.created_at.clone());

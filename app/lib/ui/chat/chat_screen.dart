@@ -1,4 +1,5 @@
 // 聊天屏：五态角标 + 乐观发送（手册 7.4）。界面不碰网络，只调 state 层。
+// C1.9 已读状态：消息携带已读时间，已读消息降透明度显示，与 contracts 对齐。
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -68,8 +69,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     itemCount: state.messages.length,
                     itemBuilder: (context, index) {
                       final m = state.messages[index];
+                      final color = m.readAt == null
+                          ? Theme.of(context).colorScheme.onSurface
+                          : Theme.of(context).colorScheme.onSurface
+                              .withValues(alpha: 0.55);
                       return ListTile(
-                        title: Text(m.content),
+                        title: Text(
+                          m.content,
+                          style: TextStyle(color: color),
+                        ),
                         trailing: m.pending
                             ? const Icon(Icons.schedule, size: 16)
                             : null,

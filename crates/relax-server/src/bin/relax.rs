@@ -9,8 +9,6 @@ use std::fs;
 use std::io::{self, Read};
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use tokio::sync::RwLock;
 
 fn main() {
     let code = run(std::env::args().skip(1).collect());
@@ -18,6 +16,8 @@ fn main() {
 }
 
 fn run(args: Vec<String>) -> u8 {
+    // 运维台日志面板：JSON console + 环形缓冲（serve/doctor 等命令统一装）。
+    relax_server::common::logging::install_ring();
     let mut iter = args.iter();
     let cmd = match iter.next() {
         Some(c) => c.as_str(),
@@ -34,6 +34,7 @@ fn run(args: Vec<String>) -> u8 {
         "serve" => cmd_serve(&rest),
         "backup" => cmd_backup(&rest),
         "restore" => cmd_restore(&rest),
+        "job" => cmd_job(&rest),
         "-h" | "--help" | "help" => {
             print_usage();
             0
@@ -247,11 +248,9 @@ fn cmd_serve(args: &[String]) -> u8 {
     };
 
     // 装配最小 AppState：版本从 workspace 包版本取。
-    let state = relax_server::AppState {
-        app_info: Arc::new(RwLock::new(relax_server::AppInfo {
-            version: env!("CARGO_PKG_VERSION").to_string(),
-        })),
-    };
+    let state = relax_server::AppState::new(relax_server::AppInfo {
+        version: env!("CARGO_PKG_VERSION").to_string(),
+    });
 
     let runtime = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -578,6 +577,81 @@ fn cmd_restore(args: &[String]) -> u8 {
     0
 }
 
+/// 后台任务入口：--kind thumbnail [--batch N]。缩略图生成带限流（默认 50/批）。
+/// 退出码：0 成功 / 2 参数错 / 5 缺依赖（无 DB）/ 6 执行失败。
+fn cmd_job(args: &[String]) -> u8 {
+    let kind = match opt_value(args, "--kind") {
+        Ok(Some(v)) => v.to_string(),
+        _ => {
+            eprintln!("job 需要 --kind <thumbnail|news|reminder>");
+            return 2;
+        }
+    };
+    if kind != "thumbnail" {
+        eprintln!("job --kind {} 尚未实现（当前仅 thumbnail）", kind);
+        return 3;
+    }
+    let db_path = match opt_value(args, "--db") {
+        Ok(Some(v)) => PathBuf::from(v),
+        _ => {
+            eprintln!("job 需要 --db <path>");
+            return 2;
+        }
+    };
+    let files_dir = match opt_value(args, "--files-dir") {
+        Ok(Some(v)) => PathBuf::from(v),
+        _ => {
+            eprintln!("job 需要 --files-dir <dir>");
+            return 2;
+        }
+    };
+    let batch = match opt_value(args, "--batch") {
+        Ok(None) => None,
+        Ok(Some(v)) => match v.parse::<usize>() {
+            Ok(n) if n > 0 => Some(n),
+            _ => {
+                eprintln!("--batch 必须是正整数");
+                return 2;
+            }
+        },
+        Err(e) => {
+            eprintln!("{}", e);
+            return 2;
+        }
+    };
+    if !db_path.exists() {
+        eprintln!("DB 不存在: {}", db_path.display());
+        return 5;
+    }
+    let mut conn = match rusqlite::Connection::open(&db_path) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("打开数据库失败: {}", e);
+            return 6;
+        }
+    };
+    let base_dir = if !files_dir.is_absolute() {
+        std::env::current_dir()
+            .unwrap_or_else(|_| PathBuf::from("."))
+            .join(&files_dir)
+    } else {
+        files_dir
+    };
+    match relax_server::jobs::thumbnail::run_thumbnail_job(&mut conn, &base_dir, batch) {
+        Ok((ok, degraded, missing, skipped)) => {
+            println!(
+                "thumbnail job：生成 {} / 降级 {} / 缺失 {} / 限流跳过 {}",
+                ok, degraded, missing, skipped
+            );
+            0
+        }
+        Err(e) => {
+            eprintln!("job 执行失败: {}", e);
+            6
+        }
+    }
+}
+
 fn print_usage() {
     println!("relax - Relax 运维 CLI");
     println!();
@@ -589,6 +663,7 @@ fn print_usage() {
     println!("  relax serve --insecure-http [--host 127.0.0.1] [--port 3000]     仅本机明文调试");
     println!("  relax backup --out DIR [--offsite]                      备份并出报告");
     println!("  relax restore --manifest F [--target DIR] [--verify-only]  恢复/仅校验");
+    println!("  relax job --kind thumbnail --db PATH --files-dir DIR [--batch N]  运行后台任务");
     println!();
     println!("退出码：0成功 1未归类 2参数错 3能力未实现 4不支持 5缺依赖 6构建/迁移失败 7校验失败 130中断");
 }

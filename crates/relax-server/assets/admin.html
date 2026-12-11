@@ -1,228 +1,141 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Relax 控制台</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relax 运维台</title>
 <style>
-  :root { --teal:#00796b; --teal-d:#005a50; --bg:#f4fbf9; --card:#ffffff; --ink:#12332e; --mut:#6b8a84; --bd:#dbeae7; --err:#c0392b; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
-         background:var(--bg); color:var(--ink); }
-  header { background:var(--teal); color:#fff; padding:16px 22px; display:flex; align-items:center; justify-content:space-between; }
-  header h1 { font-size:18px; margin:0; font-weight:600; letter-spacing:.5px; }
-  header .who { font-size:13px; opacity:.85; }
-  .wrap { max-width:760px; margin:0 auto; padding:20px; }
-  .card { background:var(--card); border:1px solid var(--bd); border-radius:14px; padding:20px; margin-bottom:16px; box-shadow:0 1px 2px rgba(0,0,0,.03); }
-  h2 { font-size:15px; margin:0 0 14px; color:var(--teal-d); }
-  label { display:block; font-size:13px; color:var(--mut); margin:10px 0 5px; }
-  input, select { width:100%; padding:10px 12px; font-size:14px; border:1px solid var(--bd);
-         border-radius:10px; background:#fbfefd; color:var(--ink); outline:none; }
-  input:focus, select:focus { border-color:var(--teal); }
-  button { cursor:pointer; border:none; border-radius:10px; padding:11px 18px; font-size:14px; font-weight:600;
-           background:var(--teal); color:#fff; transition:.15s; }
-  button:hover { background:var(--teal-d); }
-  button.ghost { background:transparent; color:var(--teal); border:1px solid var(--bd); }
-  button.ghost:hover { background:#eef7f5; }
-  .row { display:flex; gap:10px; flex-wrap:wrap; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
-  .stat { background:#f7fcfb; border:1px solid var(--bd); border-radius:12px; padding:14px; }
-  .stat .k { font-size:12px; color:var(--mut); margin-bottom:6px; }
-  .stat .v { font-size:20px; font-weight:700; color:var(--teal-d); word-break:break-all; }
-  .bar { height:8px; background:#e6f2ef; border-radius:6px; overflow:hidden; margin-top:8px; }
-  .bar > i { display:block; height:100%; background:var(--teal); width:0; }
-  .msg { font-size:13px; margin-top:12px; min-height:18px; }
-  .msg.err { color:var(--err); } .msg.ok { color:var(--teal-d); }
-  .muted { color:var(--mut); font-size:12px; }
-  .hidden { display:none; }
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.6 -apple-system, "PingFang SC", sans-serif; background: #0f1115; color: #e6e6e6; }
+  header { padding: 14px 20px; border-bottom: 1px solid #262b33; display: flex; align-items: center; gap: 12px; }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  .token-box { flex: 1; display: flex; gap: 8px; }
+  .token-box input { flex: 1; background: #171b21; border: 1px solid #2c333d; border-radius: 6px; color: #e6e6e6; padding: 6px 10px; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; padding: 16px 20px; }
+  .card { background: #171b21; border: 1px solid #262b33; border-radius: 8px; padding: 14px 16px; }
+  .card h2 { font-size: 13px; margin: 0 0 10px; color: #9aa4b2; text-transform: uppercase; letter-spacing: .05em; }
+  .row { display: flex; justify-content: space-between; padding: 3px 0; }
+  .row .k { color: #8b95a5; }
+  .ok { color: #4ade80; } .bad { color: #f87171; }
+  .muted { color: #6b7484; font-size: 12px; margin-top: 8px; }
+  .warn-banner { grid-column: 1 / -1; background: #2a1d1d; border: 1px solid #5b2e2e; border-radius: 8px; padding: 10px 14px; color: #fca5a5; }
 </style>
 </head>
 <body>
 <header>
-  <h1 id="brand">Relax 控制台</h1>
-  <span class="who" id="who"></span>
+  <h1>Relax 运维台</h1>
+  <div class="token-box">
+    <input id="token" type="password" placeholder="OWNER 会话 token" autocomplete="off">
+    <button id="btn" onclick="load()">刷新</button>
+  </div>
 </header>
-<div class="wrap">
-
-  <!-- 登录卡 -->
-  <div class="card" id="loginCard">
-    <h2>登录（家庭所有者 / 管理员）</h2>
-    <label>成员 ID</label>
-    <input id="memberId" placeholder="例如 OWNER-0001" autocomplete="username" />
-    <label>密码</label>
-    <input id="password" type="password" placeholder="密码" autocomplete="current-password" />
-    <label>两步验证码（如已开启，可选）</label>
-    <input id="totp" placeholder="6 位验证码，可留空" inputmode="numeric" />
-    <div class="msg" id="loginMsg"></div>
-    <div class="row" style="margin-top:14px">
-      <button onclick="doLogin()">登录</button>
-    </div>
-    <p class="muted" style="margin-top:12px">仅用于本控制台；凭据通过 TLS 发送给本机服务端，不落盘。</p>
+<main>
+  <div class="warn-banner" id="warn" hidden></div>
+  <div class="card">
+    <h2>服务状态</h2>
+    <div id="status"><div class="muted">等待加载…</div></div>
   </div>
-
-  <!-- 仪表盘 -->
-  <div id="dash" class="hidden">
-    <div class="card">
-      <h2>服务器状态</h2>
-      <div class="grid" id="stats"></div>
-      <div class="msg" id="statusMsg"></div>
-      <div class="row" style="margin-top:14px">
-        <button class="ghost" onclick="loadStatus()">刷新</button>
-        <button class="ghost" onclick="doLogout()">退出登录</button>
-      </div>
-    </div>
-
-    <div class="card" id="cfgCard">
-      <h2>基础配置</h2>
-      <label>服务器显示名</label>
-      <input id="serverName" />
-      <label>本地备份目录</label>
-      <input id="backupDir" />
-      <label>异地备份目录（留空=未配置）</label>
-      <input id="offsiteDir" />
-      <label>每日备份整点（0–23）</label>
-      <input id="backupHour" type="number" min="0" max="23" />
-      <label>穿透方式</label>
-      <select id="tunnelMode">
-        <option value="tailscale">Tailscale</option>
-        <option value="zerotier">ZeroTier</option>
-        <option value="frp">FRP（需 TLS）</option>
-        <option value="lan">仅局域网</option>
-      </select>
-      <div class="msg" id="cfgMsg"></div>
-      <div class="row" style="margin-top:14px">
-        <button onclick="saveConfig()">保存配置</button>
-        <button class="ghost" onclick="loadConfig()">重新读取</button>
-      </div>
-      <p class="muted" style="margin-top:12px" id="cfgHint"></p>
-    </div>
+  <div class="card">
+    <h2>资源占用</h2>
+    <div id="usage"><div class="muted">等待加载…</div></div>
   </div>
-
-</div>
-
+  <div class="card">
+    <h2>日志</h2>
+    <div id="logs"><div class="muted">未接线（待 GET /admin/logs）</div></div>
+  </div>
+  <div class="card">
+    <h2>启停</h2>
+    <div id="lifecycle"><div class="muted">未接线（待 admin 动作路由）</div></div>
+  </div>
+  <div class="card">
+    <h2>配置</h2>
+    <div id="config"><div class="muted">等待加载…</div></div>
+  </div>
+  <div class="card">
+    <h2>备份 / 恢复</h2>
+    <div id="backup"><div class="muted">未接线（待 modules/restore 端点）</div></div>
+  </div>
+</main>
 <script>
-const BASE = "/api/v1";
-let TOKEN = sessionStorage.getItem("relax_token") || "";
-let ROLE = sessionStorage.getItem("relax_role") || "";
-const DEVICE_ID = (crypto.randomUUID ? crypto.randomUUID()
-                   : "web-" + Date.now() + Math.random().toString(16).slice(2));
+function token() { return document.getElementById('token').value.trim(); }
+function set(id, html) { document.getElementById(id).innerHTML = html; }
+function kv(k, v, cls) { return '<div class="row"><span class="k">' + k + '</span><span class="' + (cls || '') + '">' + v + '</span></div>'; }
+function fmtBytes(n) { if (n == null) return '—'; var u = ['B','KiB','MiB','GiB','TiB']; var i = 0; while (n >= 1024 && i < 4) { n /= 1024; i++; } return n.toFixed(1) + ' ' + u[i]; }
+function fmtUptime(s) { if (!s) return '—'; var h = Math.floor(s/3600), m = Math.floor(s%3600/60); return (h ? h + 'h ' : '') + m + 'm ' + (s%60) + 's'; }
 
-function $(id){ return document.getElementById(id); }
-function fmtBytes(n){
-  n = Number(n||0);
-  if (n < 1024) return n + " B";
-  const u = ["KB","MB","GB","TB"]; let i=-1;
-  while (n >= 1024 && i < u.length-1){ n/=1024; i++; }
-  return n.toFixed(n>=10?0:1) + " " + u[i];
-}
-function setMsg(el, text, kind){ const e=$(el); e.textContent=text||""; e.className="msg "+(kind||""); }
-
-async function api(path, opts){
-  opts = opts || {};
-  opts.headers = Object.assign({ "Content-Type":"application/json" }, opts.headers||{});
-  if (TOKEN) opts.headers["Authorization"] = "Bearer " + TOKEN;
-  const resp = await fetch(BASE + path, opts);
-  let body = null;
-  try { body = await resp.json(); } catch(e){}
-  if (!resp.ok || (body && body.ok === false)){
-    const m = body && body.error ? (body.error.message || body.error.name || ("HTTP "+resp.status))
-                                 : ("HTTP " + resp.status);
-    throw new Error(m);
+async function api(path, opt) {
+  var t = token();
+  if (!t) { set('warn', '请先粘贴 OWNER 会话 token'); document.getElementById('warn').hidden = false; throw new Error('no token'); }
+  var r = await fetch(path, Object.assign({ headers: { 'Authorization': 'Bearer ' + t } }, opt));
+  var body = await r.json().catch(function() { return {}; });
+  if (!r.ok || body.code) {
+    var msg = (body.error && body.error.name) || ('HTTP ' + r.status);
+    set('warn', msg + '（trace: ' + (body.traceId || '—') + '）');
+    document.getElementById('warn').hidden = false;
+    throw new Error(msg);
   }
-  return body ? body.data : null;
+  document.getElementById('warn').hidden = true;
+  return body.data || {};
 }
 
-async function doLogin(){
-  setMsg("loginMsg","登录中…","");
+async function loadConfig() {
   try {
-    const data = await api("/auth/login", { method:"POST", body: JSON.stringify({
-      memberId: $("memberId").value.trim(),
-      password: $("password").value,
-      deviceId: DEVICE_ID,
-      totp: $("totp").value.trim() || undefined
-    })});
-    TOKEN = data.sessionToken; ROLE = (data.member && data.member.role) || "";
-    sessionStorage.setItem("relax_token", TOKEN);
-    sessionStorage.setItem("relax_role", ROLE);
-    enterDash();
-  } catch(e){ setMsg("loginMsg", "登录失败：" + e.message, "err"); }
-}
-
-function enterDash(){
-  $("loginCard").classList.add("hidden");
-  $("dash").classList.remove("hidden");
-  $("who").textContent = ROLE ? ("已登录 · " + ROLE) : "已登录";
-  const ownerOrAdmin = (ROLE === "OWNER" || ROLE === "ADMIN");
-  $("cfgCard").classList.toggle("hidden", ROLE !== "OWNER");
-  $("cfgHint").textContent = (ROLE === "OWNER")
-    ? "这些配置仅记录选型与路径，实际备份调度以部署脚本为准（见 C7.3）。"
-    : "基础配置仅家庭所有者（OWNER）可改。";
-  loadStatus();
-  if (ROLE === "OWNER") loadConfig();
-}
-
-function doLogout(){
-  TOKEN=""; ROLE="";
-  sessionStorage.removeItem("relax_token"); sessionStorage.removeItem("relax_role");
-  $("dash").classList.add("hidden"); $("loginCard").classList.remove("hidden");
-  $("who").textContent="";
-}
-
-async function loadStatus(){
-  setMsg("statusMsg","加载中…","");
-  try {
-    const d = await api("/admin/status", { method:"GET" });
-    const s = d.status, q = d.quota;
-    const pct = q.totalBytes ? Math.min(100, (q.usedBytes / q.totalBytes) * 100) : 0;
-    const cells = [
-      ["版本", s.version],
-      ["Schema 版本", s.schema_version],
-      ["成员数", s.members],
-      ["文件数", s.files],
-      ["审计条数", s.audit_entries],
-      ["已用 / 配额", fmtBytes(q.used_bytes) + " / " + fmtBytes(q.total_bytes)]
-    ];
-    $("stats").innerHTML = cells.map(c =>
-      '<div class="stat"><div class="k">'+c[0]+'</div><div class="v">'+c[1]+'</div></div>').join("")
-      + '<div class="stat" style="grid-column:1/-1"><div class="k">存储占用</div>'
-      + '<div class="v">'+pct.toFixed(1)+'%</div><div class="bar"><i style="width:'+pct+'%"></i></div></div>';
-    $("statusMsg").textContent = "";
-  } catch(e){
-    if ((e.message||"").indexOf("HTTP 401")>=0 || (e.message||"").indexOf("未认证")>=0){ doLogout(); }
-    setMsg("statusMsg","读取状态失败：" + e.message, "err");
+    var d = await api('/api/v1/admin/config');
+    var c = d.config || {};
+    var eff = d.effects || [];
+    var names = ['监听地址', '监听端口', '隧道模式', '新闻源白名单', '备份时刻', '异地备份目录'];
+    var vals = [c.listenHost, c.listenPort, c.tunnelMode, (c.feedAllowlist || []).length + ' 条', c.backupDailyHour + ' 时', c.backupOffsiteDir || '未配置'];
+    var html = names.map(function(n, i) {
+      return kv(n + '（' + (eff[i] || '—') + '）', vals[i] != null ? vals[i] : '—');
+    }).join('');
+    set('config', html + '<div class="muted">PUT 需 OWNER；改后生效范围已标注。secret 不回显。</div>');
+  } catch (e) {
+    set('config', '<div class="bad">配置端点不可用：' + e.message + '</div>');
   }
 }
 
-async function loadConfig(){
+async function loadUsage() {
   try {
-    const c = await api("/admin/config", { method:"GET" });
-    $("serverName").value = c.serverName || "";
-    $("backupDir").value = c.backupDir || "";
-    $("offsiteDir").value = c.offsiteDir || "";
-    $("backupHour").value = (c.backupHour===0?0:c.backupHour) || 0;
-    $("tunnelMode").value = c.tunnelMode || "tailscale";
-    setMsg("cfgMsg","","");
-  } catch(e){ setMsg("cfgMsg","读取配置失败：" + e.message, "err"); }
+    var d = await api('/api/v1/admin/usage');
+    var u = d;
+    set('usage',
+      kv('进程 RSS', u.rssMb ? u.rssMb + ' MB' : '—') +
+      kv('主库大小', fmtBytes(u.dbBytes)) +
+      kv('磁盘余量', fmtBytes(u.diskFreeBytes)) +
+      kv('备份盘占用', fmtBytes(u.backupUsedBytes)));
+  } catch (e) {
+    set('usage', '<div class="bad">占用端点不可用：' + e.message + '</div>');
+  }
 }
 
-async function saveConfig(){
-  setMsg("cfgMsg","保存中…","");
+async function load() {
+  document.getElementById('btn').disabled = true;
+  set('status', '<div class="muted">加载中…</div>');
   try {
-    const payload = {
-      serverName: $("serverName").value.trim(),
-      backupDir: $("backupDir").value.trim(),
-      offsiteDir: $("offsiteDir").value.trim(),
-      backupHour: parseInt($("backupHour").value, 10) || 0,
-      tunnelMode: $("tunnelMode").value
-    };
-    const c = await api("/admin/config", { method:"PUT", body: JSON.stringify(payload) });
-    $("brand").textContent = (c.serverName || "Relax") + " 控制台";
-    setMsg("cfgMsg","已保存。", "ok");
-  } catch(e){ setMsg("cfgMsg","保存失败：" + e.message, "err"); }
+    var d = await api('/api/v1/admin/status');
+    var s = d.status || {};
+    var q = d.quota || {};
+    var quotaCls = s.quota_ok ? 'ok' : 'bad';
+    set('status',
+      kv('版本', s.version || '—') +
+      kv('schema', s.schema_version != null ? s.schema_version : '—') +
+      kv('成员', s.members != null ? s.members : '—') +
+      kv('文件', s.files != null ? s.files : '—') +
+      kv('审计条目', s.audit_entries != null ? s.audit_entries : '—') +
+      kv('已用 / 配额', fmtBytes(s.used_bytes) + ' / ' + fmtBytes(s.total_bytes)) +
+      kv('配额', s.quota_ok ? '正常' : '超限', quotaCls) +
+      kv('运行时长', fmtUptime(s.uptime_secs)) +
+      kv('SSE 连接', s.sse_connections || 0) +
+      kv('最近错误', s.last_error_code ? s.last_error_code : '无', s.last_error_code ? 'bad' : 'ok'));
+  } catch (e) { /* warn 已显示 */ }
+  loadUsage();
+  loadConfig();
+  document.getElementById('btn').disabled = false;
 }
-
-// 启动：有 token 直接进仪表盘
-if (TOKEN){ enterDash(); }
+document.getElementById('token').addEventListener('keydown', function(e) { if (e.key === 'Enter') load(); });
+if (token()) load();
+setInterval(function() { if (token()) load(); }, 30000);
 </script>
 </body>
 </html>

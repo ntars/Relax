@@ -13,16 +13,12 @@ use relax_server::{
     state::{AppInfo, AppState},
 };
 use serde_json::{json, Value};
-use std::sync::Arc;
-use tokio::sync::RwLock;
 use tower::ServiceExt;
 
 fn test_state() -> AppState {
-    AppState {
-        app_info: Arc::new(RwLock::new(AppInfo {
-            version: "1.0.0".to_string(),
-        })),
-    }
+    AppState::new(AppInfo {
+        version: "1.0.0".to_string(),
+    })
 }
 
 async fn request(uri: &str, trace: Option<&str>) -> Response {

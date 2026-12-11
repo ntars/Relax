@@ -8,4 +8,5 @@ pub mod trace;
 
 pub use envelope::{err_envelope, ok_envelope};
 pub use error::AppError;
+pub use logging::RING;
 pub use trace::{trace_id_from_headers, TraceId};
