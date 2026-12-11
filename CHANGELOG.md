@@ -1,13 +1,13 @@
 # Relax Changelog
 
-## [0.1.0] - 2026-11-25
+## [1.0.0] - 2026-12-11
 
 首个可交付版本：本地优先的家庭同步套件（服务端 + Android 客户端 + 运维工具链）。
 发布候选经 M0→M7 卡片硬化，产物与版本真值见 `artefacts/MANIFEST.json`、`artefacts/SHA256SUMS`。
 
 ### 发布标识（发布说明必备项）
 
-- **productVersion**：`0.1.0`（单一源：`Cargo.toml [workspace.package].version`，`ui/package.json` / 本文件同步）
+- **productVersion**：`1.0.0`（单一源：`Cargo.toml [workspace.package].version`，`app/pubspec.yaml` / 本文件同步）
 - **contractVersion**：`1.0.0`（`contracts/contract-version.json`；兼容范围 `1.0.0` ~ `1.255.255`）
 - **schemaVersion**：`1`（备份清单 schema，`contracts/backup-manifest.schema.json` minimum=1）
 - **versionCode**：`1`（`src-tauri/tauri.conf.json bundle.android.versionCode`，单调递增）
@@ -28,8 +28,8 @@
 - **签名与真机属 E3**：keystore 位于仓库外 `~/keystores/relax.jks`，本次未执行 release 签名；
   `armeabi-v7a` APK 未构建，双版覆盖安装未真机演练。三项已记入 `MANIFEST.json` 的
   `degraded` / `need_e3`，`complete=false`、`signed=false`，绝不伪造签名或 APK。
-- 已交付的真实产物：`server-0.1.0.tar.gz`（二进制 + migrations + deploy + README）、
-  `relax-0.1.0-arm64-v8a.apk`、`sbom.json`，三者 sha256 见 `SHA256SUMS`（`shasum -a 256 -c` 反校验全 OK）。
+- 已交付的真实产物：`server-1.0.0.tar.gz`（二进制 + migrations + deploy + README）、
+  `relax-1.0.0-arm64-v8a.apk`、`sbom.json`，三者 sha256 见 `SHA256SUMS`（`shasum -a 256 -c` 反校验全 OK）。
 
 ### 回滚方式（发布说明必备项）
 

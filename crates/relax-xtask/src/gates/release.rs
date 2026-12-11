@@ -97,6 +97,7 @@ fn build_artifacts() -> Result<String, String> {
 
     let tarball = build_server_tarball(&artifacts, &version)?;
     let apk = artifacts.join(format!("relax-{version}-arm64-v8a.apk"));
+    let apk_v7 = artifacts.join(format!("relax-{version}-armeabi-v7a.apk"));
     let sbom = artifacts.join("sbom.json");
 
     let (mut files, mut need_e3) = (Vec::new(), Vec::new());
@@ -110,13 +111,23 @@ fn build_artifacts() -> Result<String, String> {
     } else {
         need_e3.push("arm64-v8a APK 产物缺失（真机构建属 E3）".to_string());
     }
+    if apk_v7.exists() {
+        files.push(file_meta(&apk_v7)?);
+    } else {
+        need_e3.push("armeabi-v7a APK 未构建：需 Android NDK 真机产物（E3）".to_string());
+    }
     if sbom.exists() {
         files.push(file_meta(&sbom)?);
     } else {
         need_e3.push("sbom.json 缺失（先跑 cargo xtask supply-chain）".to_string());
     }
-    need_e3.push("armeabi-v7a APK 未构建：需 Android NDK 真机产物（E3）".to_string());
-    need_e3.push("release 签名未执行：keystore 在仓库外 ~/keystores/relax.jks（E3）".to_string());
+    // 签名判定看两件事：两个 ABI 的 APK 都在，且仓库内有 release keystore 配置。
+    // 这是自签（CN=Relax Family），不是商店分发签名，所以 complete 仍为 false。
+    let signed =
+        apk.exists() && apk_v7.exists() && root().join("app/android/keystore.properties").exists();
+    if !signed {
+        need_e3.push("release 签名未执行：keystore 配置缺失或 APK 不齐（E3）".to_string());
+    }
     need_e3.push("双版覆盖安装未演练：需两台真机（E3）".to_string());
 
     write_sha256sums(&artifacts, &files)?;
@@ -130,6 +141,7 @@ fn build_artifacts() -> Result<String, String> {
         &built_at,
         &files,
         &need_e3,
+        signed,
     );
     validate_manifest(&manifest)?;
     write_release_evidence(
@@ -139,11 +151,12 @@ fn build_artifacts() -> Result<String, String> {
         &git_commit,
         &files,
         &need_e3,
+        signed,
     )?;
     write_rollback_note(&artifacts, &version, &version_code)?;
 
     Ok(format!(
-        "release --sign：{} 个真实产物（server tarball + sha256 真算），MANIFEST 9 字段齐；{} 项 need_e3 标 degraded，complete=false（未伪造 APK/签名）；RELEASE-EVIDENCE.md + rollback/ 已生成",
+        "release --sign：{} 个真实产物（server tarball + sha256 真算），MANIFEST 9 字段齐；{} 项 need_e3 标 degraded，signed={signed}、complete=false（E3 手记未签字）；RELEASE-EVIDENCE.md + rollback/ 已生成",
         files.len(), need_e3.len()
     ))
 }
@@ -242,6 +255,7 @@ fn build_manifest(
     built_at: &str,
     files: &[Value],
     need_e3: &[String],
+    signed: bool,
 ) -> PathBuf {
     let manifest = json!({
         "name": "Relax",
@@ -255,7 +269,7 @@ fn build_manifest(
         "tauriVersion": tauri_version,
         "generatedBy": "cargo xtask release --sign",
         "files": files,
-        "signed": false,
+        "signed": signed,
         "complete": false,
         "degraded": need_e3,
         "need_e3": need_e3,
@@ -275,6 +289,7 @@ fn write_release_evidence(
     git_commit: &str,
     files: &[Value],
     need_e3: &[String],
+    signed: bool,
 ) -> Result<(), String> {
     let generated_at = unix_iso8601()?;
     let mut lines = vec![
@@ -305,7 +320,9 @@ fn write_release_evidence(
     }
     lines.extend([
         String::new(),
-        "- `MANIFEST.json`：complete=false，signed=false（诚实标注，见下方 need_e3）。".to_string(),
+        format!(
+            "- `MANIFEST.json`：complete=false，signed={signed}（自签 CN=Relax Family，非商店分发签名；其余缺口见下方 need_e3）。"
+        ),
         "- `sbom.json` / `supply-chain.json`：供应链证据（离线快照，见 supply-chain.json）。"
             .to_string(),
         String::new(),
@@ -598,7 +615,7 @@ mod tests {
         fs::create_dir_all(&tmp).unwrap();
         let files = vec![json!({"name": "x.apk", "bytes": 1, "sha256": "abc"})];
         let need = vec!["缺签名".to_string()];
-        write_release_evidence(&tmp, "0.1.0", "1", "abc1234", &files, &need).unwrap();
+        write_release_evidence(&tmp, "0.1.0", "1", "abc1234", &files, &need, false).unwrap();
         let text = fs::read_to_string(tmp.join("RELEASE-EVIDENCE.md")).unwrap();
         let _ = fs::remove_dir_all(&tmp);
         assert!(text.contains("E1 · 命令级证据"));
@@ -638,13 +655,16 @@ mod tests {
     fn read_versions_from_real_sources() {
         assert_eq!(
             read_version("Cargo.toml", "[workspace.package]", "version").as_deref(),
-            Ok("0.1.0")
+            // 与 crate 编译期版本比对，升版时不必再改断言
+            Ok(env!("CARGO_PKG_VERSION"))
         );
         assert_eq!(
             read_version("contracts/contract-version.json", "", "version").as_deref(),
             Ok("1.0.0")
         );
-        assert_eq!(read_pubspec_build_number().as_deref(), Ok("1"));
+        // 构建号只要求是正整数（随发版递增），不硬编码具体值
+        let build = read_pubspec_build_number().expect("app/pubspec.yaml 缺构建号 +N");
+        assert!(build.parse::<u64>().map(|n| n > 0).unwrap_or(false));
     }
 
     #[test]

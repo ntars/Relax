@@ -219,7 +219,11 @@ mod tests {
 
     #[test]
     fn cargo_version_is_loaded() {
-        assert_eq!(read_cargo_version().as_deref(), Some("0.1.0"));
+        // 断言取 crate 自身的编译期版本，避免升版时改一处漏一处（此前硬编码 "0.1.0" 即因此失败）
+        assert_eq!(
+            read_cargo_version().as_deref(),
+            Some(env!("CARGO_PKG_VERSION"))
+        );
     }
 
     #[test]
@@ -229,7 +233,13 @@ mod tests {
 
     #[test]
     fn version_code_is_read_as_positive_integer() {
-        assert_eq!(read_version_code(), Some(1));
+        // 只断言「能读到正整数且大于上一发布号」，不硬编码具体值：
+        // 构建号随发版递增（当前 1.0.0+2），硬编码会让每次升 versionCode 都误红。
+        let code = read_version_code().expect("app/pubspec.yaml 缺构建号 +N");
+        assert!(
+            code > LAST_RELEASED_VERSION_CODE,
+            "versionCode={code} 未递增"
+        );
     }
 
     #[test]

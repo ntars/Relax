@@ -33,6 +33,7 @@ Thumbs.db
 # Build artifacts（BASELINE.md / RELEASE-EVIDENCE.md / MANIFEST.json / SHA256SUMS 入库，二进制不入库）
 artefacts/*.apk
 artefacts/*.tar.gz
+artefacts/**/*.tar.gz
 artefacts/*.dmg
 artefacts/*.exe
 artefacts/*.msi

@@ -3488,7 +3488,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "relax-client"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "hex",
@@ -3509,7 +3509,7 @@ dependencies = [
 
 [[package]]
 name = "relax-contracts"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3517,7 +3517,7 @@ dependencies = [
 
 [[package]]
 name = "relax-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "serde",
@@ -3527,7 +3527,7 @@ dependencies = [
 
 [[package]]
 name = "relax-ffi"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "flutter_rust_bridge",
@@ -3540,7 +3540,7 @@ dependencies = [
 
 [[package]]
 name = "relax-server"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "argon2",
  "axum",
@@ -3577,7 +3577,7 @@ dependencies = [
 
 [[package]]
 name = "relax-xtask"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde_json",
 ]
@@ -4557,7 +4557,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-relax-mobile"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
